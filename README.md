@@ -26,13 +26,13 @@ npm run build
 
 ## 2. Deploy a Shared Workspace on Render
 
-The live Render configuration is `render-live.yaml`. Create a new Blueprint from this repository, select the `main` branch, and set the Blueprint path to `render-live.yaml`. Render builds the original React interface and Express API together, then stores the shared SQLite database on a persistent disk.
+The live Render configuration is `render-live.yaml`. Create a new Blueprint from this repository, select the `main` branch, and set the Blueprint path to `render-live.yaml`. Render builds the original React interface and Express API together. The free deployment stores shared SQLite data in the service's temporary filesystem.
 
 Choose a team password when Render asks for `APP_ACCESS_PASSWORD`. Share that password with the group so members can sign in to the same workspace. Everyone with the password can view and change the shared API specifications, test cases, run history, and AI settings. The current app has one shared workspace rather than separate accounts for each person.
 
 The Render deployment pauses SECURITY-category test generation and hides that option in the live interface. Other OpenAPI import, test generation, test execution, and report features remain available.
 
-The live workspace uses Render's paid Starter web service and a 1 GB persistent disk. Current starting cost is about **$7.25 USD per month**, before any usage above workspace allowances. Free Render services cannot attach a persistent disk, so their SQLite changes would be lost on restart.
+This service uses Render's Free web plan and has no monthly service charge. Free instances sleep after 15 minutes without traffic and can take about a minute to wake. SQLite data, the Gemini key, and settings saved to the service filesystem are lost whenever the instance sleeps, restarts, or redeploys. This makes the free version suitable for trying the real API features, but shared changes are temporary.
 
 The static demo remains available from the existing `render.yaml` Blueprint.
 
