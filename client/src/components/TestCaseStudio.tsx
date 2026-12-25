@@ -28,6 +28,11 @@ const CAT_BADGES: Record<TestCategory, string> = {
   SECURITY: 'bg-orange-100 text-orange-900 border-orange-300',
 };
 
+const SECURITY_TESTS_ENABLED = import.meta.env.VITE_DISABLE_SECURITY_TESTS !== 'true';
+const VISIBLE_CATEGORIES: Array<'ALL' | TestCategory> = SECURITY_TESTS_ENABLED
+  ? ['ALL', 'POSITIVE', 'NEGATIVE', 'BOUNDARY', 'STATEFUL', 'SECURITY']
+  : ['ALL', 'POSITIVE', 'NEGATIVE', 'BOUNDARY', 'STATEFUL'];
+
 const ASSERTION_TYPES: AssertionType[] = [
   'STATUS_CODE',
   'STATUS_IN',
@@ -405,7 +410,7 @@ export function TestCaseStudio({
               />
 
               <div className="flex flex-wrap gap-1">
-                {(['ALL', 'POSITIVE', 'NEGATIVE', 'BOUNDARY', 'STATEFUL', 'SECURITY'] as const).map((cat) => (
+                {VISIBLE_CATEGORIES.map((cat) => (
                   <button
                     key={cat}
                     type="button"
@@ -568,7 +573,7 @@ export function TestCaseStudio({
                           <option value="NEGATIVE">NEGATIVE</option>
                           <option value="BOUNDARY">BOUNDARY</option>
                           <option value="STATEFUL">STATEFUL</option>
-                          <option value="SECURITY">SECURITY</option>
+                          {SECURITY_TESTS_ENABLED && <option value="SECURITY">SECURITY</option>}
                         </select>
                       </div>
                     </div>

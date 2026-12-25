@@ -26,6 +26,15 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  getAuthSession: () =>
+    requestJson<{ required: boolean; authenticated: boolean }>('/api/auth/session'),
+
+  login: (password: string) =>
+    requestJson<{ authenticated: boolean }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    }),
+
   getSettings: () =>
     requestJson<{ hasApiKey: boolean; maskedKey: string; model: string }>('/api/settings'),
 

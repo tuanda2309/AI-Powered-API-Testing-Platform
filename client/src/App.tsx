@@ -60,6 +60,11 @@ export function App() {
   const [changingKey, setChangingKey] = useState(false);
   const [modelInput, setModelInput] = useState('gemini-4-hydrogen');
   const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [authChecking, setAuthChecking] = useState(true);
+  const [authRequired, setAuthRequired] = useState(false);
+  const [authenticated, setAuthenticated] = useState(false);
+  const [accessPassword, setAccessPassword] = useState('');
+  const [authError, setAuthError] = useState<string | null>(null);
 
   const toggleLanguage = (next: Lang) => {
     setLang(next);
@@ -93,6 +98,35 @@ export function App() {
 
   useEffect(() => {
     (async () => {
+      try {
+        const auth = await api.getAuthSession();
+        setAuthRequired(auth.required);
+        setAuthenticated(auth.authenticated);
+        if (auth.authenticated) {
+          const [specRes, cfgRes] = await Promise.all([api.listSpecs(), api.getSettings()]);
+          setSpecs(specRes.specs);
+          setAiStatus(cfgRes);
+          setModelInput('gemini-4-hydrogen');
+          if (specRes.specs.length > 0) {
+            setActiveSpecId(specRes.specs[0].id);
+            setImportUrlInput(specRes.specs[0].sourceUrl || '');
+          }
+        }
+      } catch (err) {
+        setAuthRequired(true);
+        setAuthError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setAuthChecking(false);
+      }
+    })();
+  }, []);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    try {
+      await api.login(accessPassword);
+      setAuthenticated(true);
       const [specRes, cfgRes] = await Promise.all([api.listSpecs(), api.getSettings()]);
       setSpecs(specRes.specs);
       setAiStatus(cfgRes);
@@ -101,8 +135,11 @@ export function App() {
         setActiveSpecId(specRes.specs[0].id);
         setImportUrlInput(specRes.specs[0].sourceUrl || '');
       }
-    })();
-  }, []);
+      setAccessPassword('');
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : String(err));
+    }
+  };
 
   useEffect(() => {
     if (activeSpecId) {
@@ -206,6 +243,37 @@ export function App() {
       icon: <GitCompare className="w-4 h-4" />,
     },
   ];
+
+  if (authChecking || (authRequired && !authenticated)) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+        <div className="bg-white border border-slate-200 rounded-lg shadow-sm max-w-sm w-full p-6">
+          <div className="w-9 h-9 rounded-md bg-blue-600 text-white flex items-center justify-center font-bold text-sm mb-4">AT</div>
+          <h1 className="text-lg font-bold text-slate-900">AI-Powered API Testing Platform</h1>
+          <p className="text-sm text-slate-600 mt-2">Nhập mật khẩu nhóm để mở không gian làm việc dùng chung.</p>
+          {authChecking ? (
+            <p className="text-xs text-slate-500 mt-5">Đang kết nối…</p>
+          ) : (
+            <form onSubmit={handleLogin} className="mt-5 space-y-3">
+              <label htmlFor="team-access-password" className="block text-xs font-semibold text-slate-700">Mật khẩu nhóm</label>
+              <input
+                id="team-access-password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={accessPassword}
+                onChange={(e) => setAccessPassword(e.target.value)}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md"
+              />
+              {authError && <div role="alert" className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded px-3 py-2">{authError}</div>}
+              <button type="submit" className="w-full px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-md">Vào workspace</button>
+            </form>
+          )}
+          <p className="text-[11px] text-slate-500 mt-5">Dữ liệu được chia sẻ với các thành viên dùng chung mật khẩu này.</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">

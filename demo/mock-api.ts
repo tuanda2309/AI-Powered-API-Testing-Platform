@@ -39,6 +39,8 @@ window.addEventListener('unhandledrejection', event => {
 });
 
 export const api = {
+  getAuthSession: async () => ({ required: false, authenticated: true }),
+  login: async () => ({ authenticated: true }),
   listSpecs: async () => ({ specs: [spec] }),
   getSettings: async () => ({ hasApiKey: false, maskedKey: '', model: 'gemini-4-hydrogen' }),
   listRecipes: async () => ({ recipes }),

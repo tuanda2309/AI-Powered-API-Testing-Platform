@@ -5,7 +5,7 @@ import { PlatformStore } from './db/sqlite.ts';
 import { createApp } from './app.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const envPath = path.resolve(__dirname, '../../.env');
+const envPath = process.env.APP_ENV_FILE || path.resolve(__dirname, '../../.env');
 if (fs.existsSync(envPath) && typeof process.loadEnvFile === 'function') {
   process.loadEnvFile(envPath);
 }

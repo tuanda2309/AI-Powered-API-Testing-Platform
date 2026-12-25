@@ -11,3 +11,5 @@ services:
         value: "true"
       - key: NODE_VERSION
         value: "24.15.0"
+      - key: VITE_DISABLE_SECURITY_TESTS
+        value: "true"

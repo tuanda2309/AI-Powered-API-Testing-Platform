@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import type { Request, Response, NextFunction } from 'express';
 import { Router } from 'express';
 import type { PlatformStore } from '../db/sqlite.ts';
 import {
@@ -26,9 +27,91 @@ import type { PrerequisiteRecipe, TestCase } from '../../../shared/types.ts';
 
 export function createApiRouter(store: PlatformStore): Router {
   const router = Router();
+  const accessPassword = process.env.APP_ACCESS_PASSWORD?.trim() || '';
+  const sessionSecret = process.env.APP_SESSION_SECRET?.trim() || accessPassword;
+  const securityTestsDisabled = process.env.DISABLE_SECURITY_TESTS === 'true';
+  const cookieName = 'api_studio_session';
+  const sessionDurationMs = 14 * 24 * 60 * 60 * 1000;
+  const failedLogins = new Map<string, { count: number; resetAt: number }>();
+
+  const sessionSignature = (expiresAt: number) =>
+    crypto.createHmac('sha256', sessionSecret).update(String(expiresAt)).digest('base64url');
+
+  const hasValidSession = (req: Request): boolean => {
+    const cookieHeader = req.headers.cookie || '';
+    const item = cookieHeader.split(';').map((value) => value.trim())
+      .find((value) => value.startsWith(cookieName + '='));
+    if (!item || !sessionSecret) return false;
+    let token: string;
+    try {
+      token = decodeURIComponent(item.slice(cookieName.length + 1));
+    } catch {
+      return false;
+    }
+    const separator = token.indexOf('.');
+    if (separator < 1) return false;
+    const expiresAt = Number(token.slice(0, separator));
+    const actual = token.slice(separator + 1);
+    if (!Number.isSafeInteger(expiresAt) || expiresAt <= Date.now()) return false;
+    const expected = sessionSignature(expiresAt);
+    const actualBytes = Buffer.from(actual);
+    const expectedBytes = Buffer.from(expected);
+    return actualBytes.length === expectedBytes.length && crypto.timingSafeEqual(actualBytes, expectedBytes);
+  };
 
   router.get('/health', (_req, res) => {
-    res.json({ status: 'ok', ai: store.getAiSettings() });
+    res.json({ status: 'ok' });
+  });
+
+  router.get('/auth/session', (req, res) => {
+    res.json({ required: Boolean(accessPassword), authenticated: !accessPassword || hasValidSession(req) });
+  });
+
+  router.post('/auth/login', (req, res) => {
+    if (!accessPassword) {
+      res.json({ authenticated: true });
+      return;
+    }
+    const clientIp = req.ip || 'unknown';
+    const now = Date.now();
+    const previous = failedLogins.get(clientIp);
+    if (previous && previous.resetAt > now && previous.count >= 30) {
+      res.status(429).json({ error: 'Thử đăng nhập lại sau 15 phút.' });
+      return;
+    }
+    const provided = typeof req.body?.password === 'string' ? req.body.password : '';
+    const providedBytes = Buffer.from(provided);
+    const expectedBytes = Buffer.from(accessPassword);
+    if (providedBytes.length !== expectedBytes.length || !crypto.timingSafeEqual(providedBytes, expectedBytes)) {
+      const current = previous && previous.resetAt > now ? previous : { count: 0, resetAt: now + 15 * 60 * 1000 };
+      failedLogins.set(clientIp, { count: current.count + 1, resetAt: current.resetAt });
+      res.status(401).json({ error: 'Mật khẩu nhóm chưa đúng.' });
+      return;
+    }
+    failedLogins.delete(clientIp);
+    const expiresAt = Date.now() + sessionDurationMs;
+    const token = `${expiresAt}.${sessionSignature(expiresAt)}`;
+    res.cookie(cookieName, token, {
+      httpOnly: true,
+      secure: req.secure,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: sessionDurationMs,
+    });
+    res.json({ authenticated: true });
+  });
+
+  router.post('/auth/logout', (req, res) => {
+    res.clearCookie(cookieName, { httpOnly: true, secure: req.secure, sameSite: 'lax', path: '/' });
+    res.json({ authenticated: false });
+  });
+
+  router.use((req: Request, res: Response, next: NextFunction) => {
+    if (!accessPassword || hasValidSession(req)) {
+      next();
+      return;
+    }
+    res.status(401).json({ error: 'Hãy đăng nhập bằng mật khẩu nhóm để tiếp tục.' });
   });
 
   // AI Settings
@@ -327,6 +410,10 @@ export function createApiRouter(store: PlatformStore): Router {
       return;
     }
     const body = req.body ?? {};
+    if (securityTestsDisabled && body.category === 'SECURITY') {
+      res.status(400).json({ error: 'Nhóm SECURITY hiện đang tắt.' });
+      return;
+    }
     const now = new Date().toISOString();
     const partial = {
       operationId: String(body.operationId || spec.operations[0]?.operationId || 'customOp'),
@@ -369,6 +456,10 @@ export function createApiRouter(store: PlatformStore): Router {
     }
     const spec = store.getSpec(existing.specId);
     const patch = req.body ?? {};
+    if (securityTestsDisabled && patch.category === 'SECURITY') {
+      res.status(400).json({ error: 'Nhóm SECURITY hiện đang tắt.' });
+      return;
+    }
     const next: TestCase = {
       ...existing,
       ...patch,
@@ -416,6 +507,10 @@ export function createApiRouter(store: PlatformStore): Router {
       return;
     }
     const incomingTests = Array.isArray(req.body?.testCases) ? (req.body.testCases as TestCase[]) : [];
+    if (securityTestsDisabled && incomingTests.some((test) => test.category === 'SECURITY')) {
+      res.status(400).json({ error: 'Không nhập được test case thuộc nhóm SECURITY khi nhóm này đang tắt.' });
+      return;
+    }
     const normalized = incomingTests.map((t) => {
       const withArrays: TestCase = {
         ...t,

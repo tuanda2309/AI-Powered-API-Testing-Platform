@@ -24,9 +24,21 @@ npm test
 npm run build
 ```
 
+## 2. Deploy a Shared Workspace on Render
+
+The live Render configuration is `render-live.yaml`. Create a new Blueprint from this repository, select the `main` branch, and set the Blueprint path to `render-live.yaml`. Render builds the original React interface and Express API together, then stores the shared SQLite database on a persistent disk.
+
+Choose a team password when Render asks for `APP_ACCESS_PASSWORD`. Share that password with the group so members can sign in to the same workspace. Everyone with the password can view and change the shared API specifications, test cases, run history, and AI settings. The current app has one shared workspace rather than separate accounts for each person.
+
+The Render deployment pauses SECURITY-category test generation and hides that option in the live interface. Other OpenAPI import, test generation, test execution, and report features remain available.
+
+The live workspace uses Render's paid Starter web service and a 1 GB persistent disk. Current starting cost is about **$7.25 USD per month**, before any usage above workspace allowances. Free Render services cannot attach a persistent disk, so their SQLite changes would be lost on restart.
+
+The static demo remains available from the existing `render.yaml` Blueprint.
+
 ---
 
-## 2. Four Mandatory Web Modules
+## 3. Four Mandatory Web Modules
 
 1. **`1. API Explorer`**
    * Import Swagger 2.0 and OpenAPI 3.0 / 3.1 directly from any Swagger UI URL (`/docs`, `swagger-initializer.js`, `/openapi.json`), raw JSON/YAML paste, or file upload (bilingual `EN | VI` interface).
@@ -45,7 +57,7 @@ npm run build
 
 ---
 
-## 3. Repository Structure & Team Ownership (`ST-01` → `ST-06`)
+## 4. Repository Structure & Team Ownership (`ST-01` → `ST-06`)
 
 ```text
 ├── shared/types.ts                        # Shared TypeScript contracts (Part 01 & Part 02)

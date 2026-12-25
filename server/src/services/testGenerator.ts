@@ -1388,6 +1388,7 @@ export function generateSchemaTestCases(
       });
     }
 
+    if (process.env.DISABLE_SECURITY_TESTS !== 'true') {
     // 5. SECURITY tests (Injection / Null-Byte Input Sanitization)
     const nullByteField = op.bodyFields.find(
       (f) => f.type === 'string' && f.pattern && f.pattern.includes('x00'),
@@ -1434,6 +1435,7 @@ export function generateSchemaTestCases(
         teardownSteps: [],
         source: 'SCHEMA',
       });
+    }
     }
   }
 
@@ -1504,7 +1506,8 @@ Rules:
 3. For POSITIVE tests (and valid BOUNDARY tests at exact min/max limits), expectedStatus MUST be chosen from that operation's 2xx responseStatuses list (201 if listed, else 200).
 4. For invalid NEGATIVE or out-of-range BOUNDARY tests (missing required field, malformed format, value < minimum or > maximum), set expectedStatus to 422 (or 400); for non-existent resource lookup using {{$randomUuid}}, set expectedStatus to 404 ONLY if "404" is in responseStatuses.
 5. Keep JSON array fields (such as photoUrls or array request bodies) strictly as JSON arrays, never strings; for non-201 POST endpoints with an integer id property, include a positive integer id.
-6. Because each AI test executes a single target HTTP call on top of the operation's standard happy-path setup recipe, do NOT generate multi-step 409 state-conflict scenarios (like duplicate email, empty cart checkout, or double cancellation) that require altered setup histories.
+6. Only generate POSITIVE, NEGATIVE, or BOUNDARY categories.
+7. Because each AI test executes a single target HTTP call on top of the operation's standard happy-path setup recipe, do NOT generate multi-step 409 state-conflict scenarios (like duplicate email, empty cart checkout, or double cancellation) that require altered setup histories.
 Operations JSON:
 ${JSON.stringify(compactOps)}`;
 
@@ -1517,7 +1520,7 @@ ${JSON.stringify(compactOps)}`;
           operationId: { type: 'string' },
           title: { type: 'string' },
           description: { type: 'string' },
-          category: { type: 'string', enum: ['POSITIVE', 'NEGATIVE', 'BOUNDARY', 'STATEFUL', 'SECURITY'] },
+          category: { type: 'string', enum: ['POSITIVE', 'NEGATIVE', 'BOUNDARY'] },
           pathOverride: { type: 'string' },
           bodyJson: { type: 'string' },
           expectedStatus: { type: 'integer' },
@@ -1543,7 +1546,7 @@ ${JSON.stringify(compactOps)}`;
       const op = opMap.get(item.operationId);
       if (!op) continue;
       const recipe = recipeMap.get(op.operationId);
-      const cat: TestCategory = ['POSITIVE', 'NEGATIVE', 'BOUNDARY', 'STATEFUL', 'SECURITY'].includes(item.category)
+      const cat: TestCategory = ['POSITIVE', 'NEGATIVE', 'BOUNDARY'].includes(item.category)
         ? item.category
         : 'POSITIVE';
 
