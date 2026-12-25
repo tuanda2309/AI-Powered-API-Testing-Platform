@@ -167,10 +167,11 @@ describe('ST-04: SQLite 6-Table Store, Baseline Lock, Exporters & Express API', 
           'Expected official Excel OOXML MIME type',
         );
         assert.deepEqual([...rawBuf.subarray(0, 4)], [0x50, 0x4b, 0x03, 0x04], 'XLSX must be a valid PKZIP archive');
+        assert.ok(rawBuf.includes(Buffer.from('xl/worksheets/sheet3.xml')), 'XLSX must include Sheet 3');
       }
     }
 
-    // 7. Saving AI model without an API key must be rejected (400), and any unsupported model normalizes to gemini-4-hydrogen
+    // 7. Saving AI model without an API key must be rejected (400), and unsupported paid models normalize to gemini-3.5-flash-lite
     const badSettings = await fetch(`${apiUrl}/api/settings`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -186,7 +187,7 @@ describe('ST-04: SQLite 6-Table Store, Baseline Lock, Exporters & Express API', 
     assert.equal(okSettings.status, 200);
     const savedCfg = (await okSettings.json()) as { hasApiKey: boolean; model: string };
     assert.equal(savedCfg.hasApiKey, true);
-    assert.equal(savedCfg.model, 'gemini-4-hydrogen', 'only gemini-4-hydrogen must remain active');
+    assert.equal(savedCfg.model, 'gemini-3.5-flash-lite', 'unsupported paid models normalize to primary free-tier gemini-3.5-flash-lite');
 
     // 8. preserveExistingAi keeps existing AI/HYBRID tests untouched when regenerating schema tests
     const importAiResp = await fetch(`${apiUrl}/api/specs/${spec.id}/tests/import`, {

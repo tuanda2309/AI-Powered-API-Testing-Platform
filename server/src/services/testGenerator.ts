@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import { GoogleGenAI } from '@google/genai';
+import { validateSuiteContracts } from './contractValidator.ts';
 import type {
+  AiProvider,
   DependencyFootprint,
   ExecutionStep,
   FieldConstraint,
@@ -14,6 +16,24 @@ import type {
   TestCategory,
   VariableExtraction,
 } from '../../../shared/types.ts';
+
+export function computeOperationSchemaHash(op: ParsedOperation): string {
+  const canonical = JSON.stringify({
+    operationId: op.operationId,
+    method: op.method,
+    path: op.path,
+    pathParams: op.pathParams,
+    queryParams: op.queryParams,
+    requestBodySchema: op.requestBodySchema ?? null,
+    bodyFields: op.bodyFields,
+    disallowAdditionalProperties: op.disallowAdditionalProperties,
+    responseStatuses: op.responseStatuses,
+    responseSchemas: op.responseSchemas,
+    authHeader: op.authHeader ?? null,
+    stateHints: op.stateHints,
+  });
+  return crypto.createHash('sha256').update(canonical).digest('hex').slice(0, 16);
+}
 
 const CAT_SHORT: Record<TestCategory, string> = {
   POSITIVE: 'POS',
@@ -133,6 +153,7 @@ function synthesizeTypedLiteral(field?: FieldConstraint): unknown {
     field.example !== null &&
     field.format !== 'email' &&
     !lower.includes('email') &&
+    !lower.includes('password') &&
     !isIdFieldName(field.name, field.format)
   ) {
     return field.example;
@@ -169,9 +190,17 @@ function synthesizeTypedLiteral(field?: FieldConstraint): unknown {
     return field.type === 'integer' ? Math.trunc(candidate) : candidate;
   }
   if (field.type === 'boolean') return true;
+  if (lower === 'newpassword' || lower === 'new_password') return 'NewPass1234';
+  if (lower.includes('password')) return 'Pass123456';
   if (lower.includes('username')) return 'user_{{$runId}}';
-  if (lower.includes('name')) return 'Test User {{$runId}}';
+  if (lower === 'sku') return 'SKU-{{$runId}}';
+  if (lower === 'slug') return 'slug-{{$runId}}';
+  if (lower === 'code') return 'CODE-{{$runId}}';
+  if (lower.includes('address')) return '123 Nguyen Hue, District 1, HCMC';
+  if (lower.includes('name')) return 'Test User';
   if (lower.includes('phone')) return '0901234567';
+  if (lower.includes('title')) return 'Automated Test Title';
+  if (lower.includes('description')) return 'Automated contract test description';
 
   const minLen = field.minLength ?? 1;
   const base = 'test_val';
@@ -193,11 +222,25 @@ export function synthesizeValidFieldValue(field: FieldConstraint): unknown {
   return synthesizeTypedLiteral(field);
 }
 
-function buildDefaultHeaders(op: ParsedOperation): Record<string, string> | undefined {
+function pickSuccessStatus(op: ParsedOperation): number {
+  if (op.responseStatuses.includes('201')) return 201;
+  if (op.responseStatuses.includes('200')) return 200;
+  const any2xx = op.responseStatuses.find((s) => /^2\d\d$/.test(s));
+  return any2xx ? Number(any2xx) : 200;
+}
+
+function buildDefaultHeaders(
+  op: ParsedOperation,
+  includeAuth = false,
+): Record<string, string> | undefined {
+  const headers: Record<string, string> = {};
   if (op.requestContentType && !op.requestContentType.includes('json')) {
-    return { 'Content-Type': op.requestContentType };
+    headers['Content-Type'] = op.requestContentType;
   }
-  return undefined;
+  if (includeAuth && op.authHeader) {
+    headers[op.authHeader.headerName] = op.authHeader.valueTemplate;
+  }
+  return Object.keys(headers).length > 0 ? headers : undefined;
 }
 
 export function buildValidBody(
@@ -287,13 +330,24 @@ function inferExtractionsForOperation(op: ParsedOperation): VariableExtraction[]
       if (extractions.length > 0) break;
     }
 
-    // Pure collection list wrapper (no top-level entity ID, e.g. ProductList { items: [...], total })
+    // Collection list or single-entity envelope wrapper (e.g. { items: [...] } or { data: { id: "..." } })
     for (const [wrapKey, wrapVal] of Object.entries(props)) {
       if (wrapVal?.type === 'array' && wrapVal.items && typeof wrapVal.items === 'object') {
         const itemProps = ((wrapVal.items as Record<string, unknown>).properties ?? {}) as Record<string, unknown>;
         for (const itemKey of Object.keys(itemProps)) {
           if (isIdFieldName(itemKey)) {
             extractions.push({ variableName: itemKey, jsonPath: `$.${wrapKey}[0].${itemKey}` });
+          }
+        }
+      } else if (
+        (wrapVal?.type === 'object' || wrapVal?.properties) &&
+        wrapVal.properties &&
+        typeof wrapVal.properties === 'object'
+      ) {
+        const subProps = wrapVal.properties as Record<string, unknown>;
+        for (const subKey of Object.keys(subProps)) {
+          if (isIdFieldName(subKey)) {
+            extractions.push({ variableName: subKey, jsonPath: `$.${wrapKey}.${subKey}` });
           }
         }
       }
@@ -303,15 +357,96 @@ function inferExtractionsForOperation(op: ParsedOperation): VariableExtraction[]
   return extractions;
 }
 
-function makeStepFromOperation(op: ParsedOperation, labelPrefix = 'Setup'): ExecutionStep {
-  const expectedStatus = op.responseStatuses.includes('201') ? 201 : 200;
+const TOKEN_FIELD_NAMES = ['token', 'access_token', 'accessToken', 'jwt', 'id_token'];
+
+interface AuthFlowSpec {
+  registerOp?: ParsedOperation;
+  loginOp: ParsedOperation;
+  tokenJsonPath: string;
+  accountCleanupOp?: ParsedOperation;
+}
+
+function findTokenJsonPathInSchema(schema?: Record<string, unknown>): string | undefined {
+  if (!schema || typeof schema !== 'object') return undefined;
+  const props = (schema.properties ?? {}) as Record<string, Record<string, unknown>>;
+  for (const tName of TOKEN_FIELD_NAMES) {
+    const matchKey = Object.keys(props).find((k) => k.toLowerCase() === tName.toLowerCase());
+    if (matchKey) return `$.${matchKey}`;
+  }
+  for (const [wrapKey, wrapVal] of Object.entries(props)) {
+    if (
+      (wrapVal?.type === 'object' || wrapVal?.properties) &&
+      wrapVal.properties &&
+      typeof wrapVal.properties === 'object'
+    ) {
+      const subProps = wrapVal.properties as Record<string, unknown>;
+      for (const tName of TOKEN_FIELD_NAMES) {
+        const matchKey = Object.keys(subProps).find((k) => k.toLowerCase() === tName.toLowerCase());
+        if (matchKey) return `$.${wrapKey}.${matchKey}`;
+      }
+    }
+  }
+  return undefined;
+}
+
+function discoverAuthFlow(spec: SpecRecord): AuthFlowSpec | null {
+  const hasProtectedOps = spec.operations.some((o) => Boolean(o.authHeader));
+  if (!hasProtectedOps) return null;
+
+  let loginOp: ParsedOperation | undefined;
+  let tokenJsonPath: string | undefined;
+
+  for (const op of spec.operations) {
+    if (op.method !== 'POST' || op.pathParams.length > 0 || op.authHeader) continue;
+    if (/verify|reset|forgot|refresh|logout/i.test(op.path)) continue;
+    if (!/\b(login|signin|sign-in|token|authenticate)\b/i.test(op.path)) continue;
+
+    for (const status of ['200', '201']) {
+      const foundPath = findTokenJsonPathInSchema(op.responseSchemas[status]);
+      if (foundPath) {
+        loginOp = op;
+        tokenJsonPath = foundPath;
+        break;
+      }
+    }
+    if (loginOp) break;
+  }
+
+  if (!loginOp || !tokenJsonPath) return null;
+
+  const registerOp = spec.operations.find((op) => {
+    if (op.method !== 'POST' || op.pathParams.length > 0 || op.authHeader) return false;
+    if (op.operationId === loginOp!.operationId) return false;
+    const hasPassword = op.bodyFields.some((f) => f.name.toLowerCase().includes('password'));
+    const hasIdentity = op.bodyFields.some((f) => /email|user/i.test(f.name));
+    if (!hasPassword || !hasIdentity) return false;
+    return /\b(register|signup|sign-up|users?)\b/i.test(op.path);
+  });
+
+  const accountCleanupOp = spec.operations.find(
+    (op) =>
+      op.method === 'DELETE' &&
+      op.pathParams.length === 0 &&
+      Boolean(op.authHeader) &&
+      /delete-account|users?\/me/i.test(op.path),
+  );
+
+  return { registerOp, loginOp, tokenJsonPath, accountCleanupOp };
+}
+
+function makeStepFromOperation(
+  op: ParsedOperation,
+  labelPrefix = 'Setup',
+  includeAuth = false,
+): ExecutionStep {
+  const expectedStatus = pickSuccessStatus(op);
   return {
     id: `step_${op.operationId}_${crypto.randomUUID().slice(0, 6)}`,
     label: `${labelPrefix}: ${op.summary || op.operationId}`,
     operationId: op.operationId,
     method: op.method,
     path: toTemplatedPath(op.path),
-    headers: buildDefaultHeaders(op),
+    headers: buildDefaultHeaders(op, includeAuth),
     body: buildValidBody(op),
     expectedStatus,
     extractions: inferExtractionsForOperation(op),
@@ -335,6 +470,8 @@ function findCleanupOperation(
 
 export function synthesizePrerequisiteRecipes(spec: SpecRecord): PrerequisiteRecipe[] {
   const opMap = new Map<string, ParsedOperation>(spec.operations.map((o) => [o.operationId, o]));
+  const authFlow = discoverAuthFlow(spec);
+  const hasAuthFlow = Boolean(authFlow);
 
   function resolveStepsForOp(
     targetOp: ParsedOperation,
@@ -374,6 +511,28 @@ export function synthesizePrerequisiteRecipes(spec: SpecRecord): PrerequisiteRec
       }
     };
 
+    // Automatic Register -> Login -> {{authToken}} prerequisite chain for secured endpoints & login itself
+    if (authFlow) {
+      const isLoginOrForgot =
+        targetOp.operationId === authFlow.loginOp.operationId ||
+        (!targetOp.authHeader &&
+          targetOp.method === 'POST' &&
+          /forgot-password/i.test(targetOp.path));
+
+      if (isLoginOrForgot && authFlow.registerOp) {
+        pushUniqueOp(authFlow.registerOp);
+      } else if (targetOp.authHeader) {
+        if (authFlow.registerOp) {
+          pushUniqueOp(authFlow.registerOp);
+        }
+        registerExtraction(authFlow.loginOp.operationId, {
+          variableName: 'authToken',
+          jsonPath: authFlow.tokenJsonPath,
+        });
+        pushUniqueOp(authFlow.loginOp);
+      }
+    }
+
     for (const link of targetOp.candidateLinks) {
       const producer = opMap.get(link.sourceOperationId);
       if (!producer) continue;
@@ -407,7 +566,7 @@ export function synthesizePrerequisiteRecipes(spec: SpecRecord): PrerequisiteRec
     }
 
     return orderedOps.map((o) => {
-      const step = makeStepFromOperation(o, 'Setup');
+      const step = makeStepFromOperation(o, 'Setup', hasAuthFlow);
       const requiredExts = requestedExtractions.get(o.operationId) ?? [];
       for (const reqExt of requiredExts) {
         if (!step.extractions.some((e) => e.variableName === reqExt.variableName)) {
@@ -444,10 +603,22 @@ export function synthesizePrerequisiteRecipes(spec: SpecRecord): PrerequisiteRec
       if (cleanupOp && cleanupOp.operationId !== op.operationId && !addedCleanups.has(cleanupOp.operationId)) {
         addedCleanups.add(cleanupOp.operationId);
         teardownSteps.push({
-          ...makeStepFromOperation(cleanupOp, 'Teardown'),
+          ...makeStepFromOperation(cleanupOp, 'Teardown', hasAuthFlow),
           extractions: [],
         });
       }
+    }
+
+    if (
+      authFlow?.accountCleanupOp &&
+      steps.some((s) => s.extractions.some((e) => e.variableName === 'authToken')) &&
+      op.operationId !== authFlow.accountCleanupOp.operationId &&
+      !/logout/i.test(op.path)
+    ) {
+      teardownSteps.push({
+        ...makeStepFromOperation(authFlow.accountCleanupOp, 'Teardown', true),
+        extractions: [],
+      });
     }
 
     return {
@@ -468,56 +639,215 @@ export function synthesizePrerequisiteRecipes(spec: SpecRecord): PrerequisiteRec
   });
 }
 
-async function runGeminiStructuredJson(
+export interface ZeroCostAiCallOptions {
+  apiKey?: string;
+  apiKeys?: string[];
+  model?: string;
+  provider?: AiProvider;
+  openAiBaseUrl?: string;
+  openAiApiKey?: string;
+  openAiModel?: string;
+  timeoutMs?: number;
+  cacheKey?: string;
+  operationHash?: string;
+  forceRefreshAi?: boolean;
+  cacheLookup?: (cacheKey: string) => { responseJson: string; modelUsed: string } | undefined;
+  cacheSave?: (cacheKey: string, operationHash: string, responseJson: string, modelUsed: string) => void;
+}
+
+const FREE_TIER_GEMINI_CHAIN = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemini-4-hydrogen',
+] as const;
+
+async function callOpenAiCompatibleJson(
+  baseUrl: string,
   apiKey: string,
   model: string,
   prompt: string,
-  schema: Record<string, unknown>,
-  timeoutMs = 25000,
+  timeoutMs: number,
 ): Promise<string> {
-  const ai = new GoogleGenAI({ apiKey });
-  const attemptOnce = async (): Promise<string> => {
-    const interaction = await ai.interactions.create(
-      {
-        model,
-        input: prompt,
-        generation_config: { seed: 42 },
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema,
-        },
-      },
-      {
-        retries: { strategy: 'none' },
-        timeout_ms: timeoutMs,
-      },
-    );
-    return interaction.output_text || '[]';
-  };
-
+  const endpoint = `${baseUrl.replace(/\/+$/, '')}/chat/completions`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await attemptOnce();
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    // Retry once on transient 503 overload; never retry 429 quota limits so Free Tier daily budget is preserved.
-    if (!/429|quota|rate limit|too_many_requests/i.test(msg) && /503|high demand|service_unavailable/i.test(msg)) {
-      await new Promise((r) => setTimeout(r, 1500));
-      return await attemptOnce();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    if (apiKey) {
+      headers.Authorization = `Bearer ${apiKey}`;
     }
-    throw err;
+    const resp = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      signal: controller.signal,
+      body: JSON.stringify({
+        model: model || 'llama-3.3-70b-versatile',
+        temperature: 0.1,
+        response_format: { type: 'json_object' },
+        messages: [
+          {
+            role: 'system',
+            content:
+              'Return strictly valid JSON. Wrap array responses inside {"items": [...]} if required by json_object mode.',
+          },
+          { role: 'user', content: prompt },
+        ],
+      }),
+    });
+    if (!resp.ok) {
+      const errText = await resp.text();
+      throw new Error(`OpenAI-compatible HTTP ${resp.status}: ${errText.slice(0, 200)}`);
+    }
+    const payload = (await resp.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const content = payload.choices?.[0]?.message?.content?.trim() || '[]';
+    try {
+      const parsed = JSON.parse(content) as unknown;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const obj = parsed as Record<string, unknown>;
+        if (Array.isArray(obj.items)) return JSON.stringify(obj.items);
+        if (Array.isArray(obj.tests)) return JSON.stringify(obj.tests);
+        const firstArr = Object.values(obj).find((v) => Array.isArray(v));
+        if (firstArr) return JSON.stringify(firstArr);
+      }
+    } catch {
+      // return raw content
+    }
+    return content;
+  } finally {
+    clearTimeout(timer);
   }
+}
+
+export async function runZeroCostAiStructuredJson(
+  prompt: string,
+  schema: Record<string, unknown>,
+  options: ZeroCostAiCallOptions = {},
+): Promise<{ text: string; modelUsed: string; cached: boolean }> {
+  const timeoutMs = options.timeoutMs ?? 25000;
+
+  // Layer 1: 0-Token Operation Schema SHA-256 Cache
+  if (!options.forceRefreshAi && options.cacheKey && options.cacheLookup) {
+    const hit = options.cacheLookup(options.cacheKey);
+    if (hit) {
+      return { text: hit.responseJson, modelUsed: hit.modelUsed, cached: true };
+    }
+  }
+
+  const keys = Array.from(
+    new Set(
+      [
+        ...(options.apiKeys ?? []),
+        options.apiKey?.trim() || '',
+        ...(process.env.GEMINI_API_KEYS || '').split(/[\r\n,;]+/).map((k) => k.trim()),
+        process.env.GEMINI_API_KEY?.trim() || '',
+      ].filter(Boolean),
+    ),
+  );
+
+  const openAiBaseUrl = options.openAiBaseUrl?.trim() || process.env.OPENAI_COMPAT_BASE_URL?.trim() || '';
+  const openAiApiKey = options.openAiApiKey?.trim() || process.env.OPENAI_COMPAT_API_KEY?.trim() || '';
+  const openAiModel =
+    options.openAiModel?.trim() || process.env.OPENAI_COMPAT_MODEL?.trim() || 'llama-3.3-70b-versatile';
+  const errors: string[] = [];
+
+  // Optional primary OpenAI-compatible provider (e.g. Local Ollama or Groq Free Tier)
+  if (options.provider === 'openai-compatible' && openAiBaseUrl) {
+    try {
+      const text = await callOpenAiCompatibleJson(
+        openAiBaseUrl,
+        openAiApiKey,
+        openAiModel,
+        prompt,
+        timeoutMs,
+      );
+      const label = `openai-compat:${openAiModel}`;
+      if (options.cacheKey && options.operationHash && options.cacheSave) {
+        options.cacheSave(options.cacheKey, options.operationHash, text, label);
+      }
+      return { text, modelUsed: label, cached: false };
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  // Layer 2: Multi-Model x Multi-Key Gemini Free-Tier Auto-Failover Pool
+  const preferredModel = options.model?.trim() || 'gemini-3.5-flash-lite';
+  const modelChain = Array.from(new Set<string>([preferredModel, ...FREE_TIER_GEMINI_CHAIN]));
+
+  for (const modelName of modelChain) {
+    for (let kIdx = 0; kIdx < keys.length; kIdx += 1) {
+      const key = keys[kIdx];
+      try {
+        const ai = new GoogleGenAI({ apiKey: key });
+        const interaction = await ai.interactions.create(
+          {
+            model: modelName,
+            input: prompt,
+            generation_config: { seed: 42 },
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema,
+            },
+          },
+          {
+            retries: { strategy: 'none' },
+            timeout_ms: timeoutMs,
+          },
+        );
+        const text = interaction.output_text || '[]';
+        if (options.cacheKey && options.operationHash && options.cacheSave) {
+          options.cacheSave(options.cacheKey, options.operationHash, text, modelName);
+        }
+        return { text, modelUsed: modelName, cached: false };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        errors.push(`${modelName}[key#${kIdx + 1}]: ${msg}`);
+        // Immediately rotate on 429 quota / 503 overload / timeout without wasting retries
+      }
+    }
+  }
+
+  // Layer 3: Fallback to OpenAI-compatible local/free endpoint if configured
+  if (options.provider !== 'openai-compatible' && openAiBaseUrl) {
+    try {
+      const text = await callOpenAiCompatibleJson(
+        openAiBaseUrl,
+        openAiApiKey,
+        openAiModel,
+        prompt,
+        timeoutMs,
+      );
+      const label = `openai-compat:${openAiModel}`;
+      if (options.cacheKey && options.operationHash && options.cacheSave) {
+        options.cacheSave(options.cacheKey, options.operationHash, text, label);
+      }
+      return { text, modelUsed: label, cached: false };
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  throw new Error(errors[0] || 'No AI API key or OpenAI-compatible provider configured.');
 }
 
 export async function refineRecipesWithAi(
   spec: SpecRecord,
   baseRecipes: PrerequisiteRecipe[],
-  options: { apiKey?: string; model?: string; timeoutMs?: number } = {},
+  options: ZeroCostAiCallOptions = {},
 ): Promise<{ recipes: PrerequisiteRecipe[]; usedAi: boolean; note?: string }> {
-  const apiKey = options.apiKey?.trim() || process.env.GEMINI_API_KEY?.trim() || '';
-  const model = 'gemini-4-hydrogen';
+  const hasAnyProvider =
+    Boolean(options.apiKey?.trim()) ||
+    Boolean(options.apiKeys && options.apiKeys.length > 0) ||
+    Boolean(options.openAiBaseUrl?.trim()) ||
+    Boolean(process.env.GEMINI_API_KEY?.trim()) ||
+    Boolean(process.env.GEMINI_API_KEYS?.trim());
   const statefulOps = spec.operations.filter((o) => o.hasConflict409 || o.stateHints.length > 0);
-  if (!apiKey || statefulOps.length === 0) {
+  if (!hasAnyProvider || statefulOps.length === 0) {
     return { recipes: baseRecipes, usedAi: false };
   }
 
@@ -539,15 +869,19 @@ export async function refineRecipesWithAi(
       summary: o.summary,
     }));
 
+    const combinedHash = crypto
+      .createHash('sha256')
+      .update(JSON.stringify({ summaryInput, allOpsCatalog }))
+      .digest('hex')
+      .slice(0, 16);
+
     const prompt = `You are an OpenAPI Stateful Precondition Analyzer.
 Review stateful operations (with 409 state hints) and their currentSetupOps.
 Only if an operation requires an additional existing mutator operation from allOpsCatalog before execution (for example populating an empty container before checkout) that is missing from currentSetupOps, return it in missingSetupOpIds. If currentSetupOps is already complete, return an empty array for missingSetupOpIds.
 Stateful Operations: ${JSON.stringify(summaryInput)}
 All Operations Catalog: ${JSON.stringify(allOpsCatalog)}`;
 
-    const raw = await runGeminiStructuredJson(
-      apiKey,
-      model,
+    const aiRes = await runZeroCostAiStructuredJson(
       prompt,
       {
         type: 'array',
@@ -560,10 +894,15 @@ All Operations Catalog: ${JSON.stringify(allOpsCatalog)}`;
           },
         },
       },
-      options.timeoutMs ?? 18000,
+      {
+        ...options,
+        timeoutMs: options.timeoutMs ?? 18000,
+        cacheKey: `recipes:${combinedHash}`,
+        operationHash: combinedHash,
+      },
     );
 
-    const parsed = JSON.parse(raw) as Array<{ operationId: string; missingSetupOpIds: string[] }>;
+    const parsed = JSON.parse(aiRes.text) as Array<{ operationId: string; missingSetupOpIds: string[] }>;
     const patchMap = new Map(parsed.map((p) => [p.operationId, p.missingSetupOpIds || []]));
 
     const refined = baseRecipes.map((rcp) => {
@@ -594,7 +933,9 @@ All Operations Catalog: ${JSON.stringify(allOpsCatalog)}`;
     return {
       recipes: refined,
       usedAi: true,
-      note: `Verified stateful Prerequisite Recipes with Gemini (${model}).`,
+      note: aiRes.cached
+        ? `Verified stateful Prerequisite Recipes from 0-token SHA-256 cache (${aiRes.modelUsed}).`
+        : `Verified stateful Prerequisite Recipes with ${aiRes.modelUsed}.`,
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -604,6 +945,20 @@ All Operations Catalog: ${JSON.stringify(allOpsCatalog)}`;
       note: `AI recipe check skipped (${msg}); using deterministic Schema Prerequisite Recipes.`,
     };
   }
+}
+
+function payloadPaths(value: unknown, prefix = ''): string[] {
+  if (Array.isArray(value)) {
+    const path = prefix + '[]';
+    return value.length ? value.flatMap((item) => payloadPaths(item, path)) : [path];
+  }
+  if (value && typeof value === 'object') {
+    const properties = Object.entries(value);
+    if (properties.length) {
+      return properties.flatMap(([key, item]) => payloadPaths(item, prefix ? prefix + '.' + key : key));
+    }
+  }
+  return prefix ? [prefix] : [];
 }
 
 export function buildDependencyFootprint(
@@ -628,10 +983,6 @@ export function buildDependencyFootprint(
     }
   }
 
-  const targetBodyKeys =
-    tc.request.body && typeof tc.request.body === 'object' && !Array.isArray(tc.request.body)
-      ? Object.keys(tc.request.body as Record<string, unknown>)
-      : [];
   const targetParams = [
     ...extractPathParamNames(tc.request.path),
     ...Object.keys(tc.request.query ?? {}),
@@ -641,17 +992,13 @@ export function buildDependencyFootprint(
     operationId: tc.operationId,
     method: tc.request.method,
     path: spec?.operations.find((o) => o.operationId === tc.operationId)?.path || tc.request.path,
-    sentFields: targetBodyKeys,
+    sentFields: [...new Set(payloadPaths(tc.request.body))],
     params: Array.from(new Set(targetParams)),
     assertedResponseFields: Array.from(new Set(assertedFields)),
     expectedStatuses: Array.from(new Set(expectedStatuses)),
   };
 
   const mapStepToTouchpoint = (step: ExecutionStep): OperationTouchpoint => {
-    const bodyKeys =
-      step.body && typeof step.body === 'object' && !Array.isArray(step.body)
-        ? Object.keys(step.body as Record<string, unknown>)
-        : [];
     const params = [
       ...extractPathParamNames(step.path),
       ...Object.keys(step.query ?? {}),
@@ -660,9 +1007,10 @@ export function buildDependencyFootprint(
       operationId: step.operationId || `${step.method}_${step.path}`,
       method: step.method,
       path: step.path,
-      sentFields: bodyKeys,
+      sentFields: [...new Set(payloadPaths(step.body))],
       params: Array.from(new Set(params)),
       extractedPaths: step.extractions.map((e) => e.jsonPath),
+      expectedStatuses: step.expectedStatus === undefined ? [] : [step.expectedStatus],
     };
   };
 
@@ -674,7 +1022,7 @@ export function buildDependencyFootprint(
 }
 
 function buildPositiveAssertions(op: ParsedOperation): TestAssertion[] {
-  const successStatus = op.responseStatuses.includes('201') ? 201 : 200;
+  const successStatus = pickSuccessStatus(op);
   const assertions: TestAssertion[] = [
     {
       id: `asrt_${crypto.randomUUID().slice(0, 6)}`,
@@ -827,7 +1175,7 @@ export function generateSchemaTestCases(
       rawValidBody && typeof rawValidBody === 'object' && !Array.isArray(rawValidBody)
         ? (rawValidBody as Record<string, unknown>)
         : undefined;
-    const successCode = op.responseStatuses.includes('201') ? 201 : 200;
+    const successCode = pickSuccessStatus(op);
 
     const requiredQuery: Record<string, string> = {};
     for (const qp of op.queryParams.filter((q) => q.required)) {
@@ -858,8 +1206,14 @@ export function generateSchemaTestCases(
       for (const s of partial.setupSteps) {
         for (const ext of s.extractions) providedVars.add(ext.variableName);
       }
+      const effectiveHeaders = buildDefaultHeaders(op, providedVars.has('authToken'));
+      const mergedHeaders =
+        effectiveHeaders || partial.request.headers
+          ? { ...effectiveHeaders, ...partial.request.headers }
+          : undefined;
       const sanitizedRequest: TestCase['request'] = {
         ...partial.request,
+        headers: mergedHeaders,
         path: String(fillOrphanPlaceholders(partial.request.path, providedVars, op)),
         query: partial.request.query
           ? (fillOrphanPlaceholders(partial.request.query, providedVars, op) as Record<string, string>)
@@ -882,6 +1236,8 @@ export function generateSchemaTestCases(
         variant: 'V1_ORIGINAL',
         enabled: true,
         dependencyFootprint: buildDependencyFootprint(cleanPartial, spec),
+        operationSchemaHash: computeOperationSchemaHash(op),
+        lifecycleStatus: 'DRAFT',
         createdAt: now,
         updatedAt: now,
       };
@@ -1173,11 +1529,11 @@ export function generateSchemaTestCases(
           pushCase({
             operationId: op.operationId,
             recipeId: recipe?.id,
-            useRecipeSetup: true,
+            useRecipeSetup: Boolean(op.authHeader),
             title: `${op.summary} — Malformed UUID in "${bf.name}"`,
             description: `Invalid UUID format in body field "${bf.name}" returns 422.`,
             category: 'NEGATIVE',
-            setupSteps: [],
+            setupSteps: op.authHeader ? baseSetup : [],
             request: {
               method: op.method,
               path: templatedPath,
@@ -1192,11 +1548,11 @@ export function generateSchemaTestCases(
             pushCase({
               operationId: op.operationId,
               recipeId: recipe?.id,
-              useRecipeSetup: false,
+              useRecipeSetup: Boolean(op.authHeader),
               title: `${op.summary} — Non-existent "${bf.name}" Returns 404`,
               description: `Valid random UUID that does not exist returns HTTP 404.`,
               category: 'NEGATIVE',
-              setupSteps: [],
+              setupSteps: op.authHeader ? baseSetup : [],
               request: {
                 method: op.method,
                 path: templatedPath,
@@ -1282,7 +1638,7 @@ export function generateSchemaTestCases(
           title: `${op.summary} — Duplicate Unique Field Conflict (409)`,
           description: `Creating the same unique record twice in the same run triggers HTTP 409 Conflict.`,
           category: 'NEGATIVE',
-          setupSteps: [makeStepFromOperation(op, 'Seed Duplicate')],
+          setupSteps: [...baseSetup, makeStepFromOperation(op, 'Seed Duplicate', Boolean(op.authHeader))],
           request: {
             method: op.method,
             path: templatedPath,
@@ -1341,7 +1697,10 @@ export function generateSchemaTestCases(
           title: `${op.summary} — Repeat Cancellation State Conflict (409)`,
           description: `Repeating ${op.operationId} on an already-transitioned resource returns HTTP 409.`,
           category: 'NEGATIVE',
-          setupSteps: [...baseSetup, { ...makeStepFromOperation(op, 'First Transition'), extractions: [] }],
+          setupSteps: [
+            ...baseSetup,
+            { ...makeStepFromOperation(op, 'First Transition', Boolean(op.authHeader)), extractions: [] },
+          ],
           request: {
             method: op.method,
             path: templatedPath,
@@ -1369,7 +1728,10 @@ export function generateSchemaTestCases(
         title: `${op.summary} — Idempotency Check (Resend Same PUT Request)`,
         description: `Sending the exact same PUT payload twice keeps the resource state consistent without duplicating lines.`,
         category: 'STATEFUL',
-        setupSteps: [...baseSetup, { ...makeStepFromOperation(op, 'First PUT'), extractions: [] }],
+        setupSteps: [
+          ...baseSetup,
+          { ...makeStepFromOperation(op, 'First PUT', Boolean(op.authHeader)), extractions: [] },
+        ],
         request: {
           method: op.method,
           path: templatedPath,
@@ -1388,7 +1750,6 @@ export function generateSchemaTestCases(
       });
     }
 
-    if (process.env.DISABLE_SECURITY_TESTS !== 'true') {
     // 5. SECURITY tests (Injection / Null-Byte Input Sanitization)
     const nullByteField = op.bodyFields.find(
       (f) => f.type === 'string' && f.pattern && f.pattern.includes('x00'),
@@ -1421,11 +1782,11 @@ export function generateSchemaTestCases(
       pushCase({
         operationId: op.operationId,
         recipeId: recipe?.id,
-        useRecipeSetup: false,
+        useRecipeSetup: Boolean(op.authHeader),
         title: `${op.summary} — Reject SQLi Probe in Path "${uuidParamForSqli.name}"`,
         description: `SQL injection probe in UUID path parameter "${uuidParamForSqli.name}" must be rejected cleanly with 400/422 (never 500).`,
         category: 'SECURITY',
-        setupSteps: [],
+        setupSteps: op.authHeader ? baseSetup : [],
         request: {
           method: op.method,
           path: sqliPath,
@@ -1436,15 +1797,16 @@ export function generateSchemaTestCases(
         source: 'SCHEMA',
       });
     }
-    }
   }
 
-  return generated;
+  // Stage 2 Pre-Execution Gate: validate every generated schema test and attach OpenAPI Response JSON Schema assertions
+  return validateSuiteContracts(generated, spec, recipes, {
+    autoFix: true,
+    attachSchemaAssertions: true,
+  }).testCases;
 }
 
-export interface HybridGenerationOptions {
-  apiKey?: string;
-  model?: string;
+export interface HybridGenerationOptions extends ZeroCostAiCallOptions {
   mode?: 'HYBRID' | 'AI_ONLY' | 'SCHEMA_ONLY';
   operationIds?: string[];
 }
@@ -1459,21 +1821,25 @@ export async function generateHybridTestSuite(
   aiNote?: string;
 }> {
   const mode = options.mode || 'HYBRID';
-  const apiKey = options.apiKey?.trim() || process.env.GEMINI_API_KEY?.trim() || '';
-  const model = options.model?.trim() || process.env.GEMINI_MODEL?.trim() || 'gemini-4-hydrogen';
+  const hasAnyProvider =
+    Boolean(options.apiKey?.trim()) ||
+    Boolean(options.apiKeys && options.apiKeys.length > 0) ||
+    Boolean(options.openAiBaseUrl?.trim()) ||
+    Boolean(process.env.GEMINI_API_KEY?.trim()) ||
+    Boolean(process.env.GEMINI_API_KEYS?.trim());
 
   const schemaTests =
-    mode === 'AI_ONLY' && apiKey
+    mode === 'AI_ONLY' && hasAnyProvider
       ? []
       : generateSchemaTestCases(spec, recipes, options.operationIds);
 
-  if (mode === 'SCHEMA_ONLY' || !apiKey) {
+  if (mode === 'SCHEMA_ONLY' || !hasAnyProvider) {
     return {
       testCases: schemaTests,
       usedAi: false,
-      aiNote: !apiKey
-        ? 'Generated via Built-in OpenAPI 3.1 Schema-Rule Engine (configure GEMINI_API_KEY in Settings to add Gemini AI scenarios).'
-        : 'Generated via Built-in Schema-Rule Engine.',
+      aiNote: !hasAnyProvider
+        ? 'Generated & Validated via Built-in OpenAPI Schema-Rule + Ajv Engine (configure Gemini/Ollama/Groq in Settings to add AI scenarios).'
+        : 'Generated & Validated via Built-in Schema-Rule + Ajv Engine.',
     };
   }
 
@@ -1498,36 +1864,50 @@ export async function generateHybridTestSuite(
       responseStatuses: o.responseStatuses,
     }));
 
+    const opsFingerprint = crypto
+      .createHash('sha256')
+      .update(targetOps.map((o) => `${o.operationId}:${computeOperationSchemaHash(o)}`).join('|'))
+      .digest('hex')
+      .slice(0, 16);
+
     const prompt = `You are a Senior API Contract Test Architect.
 Generate concise, high-value semantic API test cases across POSITIVE, NEGATIVE, and BOUNDARY categories for the following OpenAPI operations (1 to 2 test cases per operation, ensuring all three categories POSITIVE, NEGATIVE, and BOUNDARY are represented across the suite).
 Rules:
 1. If you supply "pathOverride", it MUST include the FULL endpoint path starting with "/" (matching op.path structure, e.g. "/api/v1/products?sku=MUG-01" or "/api/v1/orders/{{$randomUuid}}"). NEVER return bare IDs like "1" and NEVER include "{{baseUrl}}" or "https://...".
-2. Use template placeholders matching setup variables: {{productId}}, {{customerId}}, {{cartId}}, {{orderId}}, {{id}}, {{idBook}}, {{petId}}, {{$uniqueEmail}}, {{$randomUuid}}, {{$runId}}.
+2. Use template placeholders matching setup variables: {{productId}}, {{customerId}}, {{categoryId}}, {{cartId}}, {{orderId}}, {{id}}, {{idBook}}, {{petId}}, {{$uniqueEmail}}, {{$randomUuid}}, {{$runId}}.
 3. For POSITIVE tests (and valid BOUNDARY tests at exact min/max limits), expectedStatus MUST be chosen from that operation's 2xx responseStatuses list (201 if listed, else 200).
 4. For invalid NEGATIVE or out-of-range BOUNDARY tests (missing required field, malformed format, value < minimum or > maximum), set expectedStatus to 422 (or 400); for non-existent resource lookup using {{$randomUuid}}, set expectedStatus to 404 ONLY if "404" is in responseStatuses.
 5. Keep JSON array fields (such as photoUrls or array request bodies) strictly as JSON arrays, never strings; for non-201 POST endpoints with an integer id property, include a positive integer id.
-6. Only generate POSITIVE, NEGATIVE, or BOUNDARY categories.
-7. Because each AI test executes a single target HTTP call on top of the operation's standard happy-path setup recipe, do NOT generate multi-step 409 state-conflict scenarios (like duplicate email, empty cart checkout, or double cancellation) that require altered setup histories.
+6. Because each AI test executes a single target HTTP call on top of the operation's standard happy-path setup recipe, do NOT generate multi-step 409 state-conflict scenarios (like duplicate email, empty cart checkout, or double cancellation) that require altered setup histories.
 Operations JSON:
 ${JSON.stringify(compactOps)}`;
 
-    const rawText = await runGeminiStructuredJson(apiKey, model, prompt, {
-      type: 'array',
-      items: {
-        type: 'object',
-        required: ['operationId', 'title', 'description', 'category', 'expectedStatus'],
-        properties: {
-          operationId: { type: 'string' },
-          title: { type: 'string' },
-          description: { type: 'string' },
-          category: { type: 'string', enum: ['POSITIVE', 'NEGATIVE', 'BOUNDARY'] },
-          pathOverride: { type: 'string' },
-          bodyJson: { type: 'string' },
-          expectedStatus: { type: 'integer' },
+    const aiRes = await runZeroCostAiStructuredJson(
+      prompt,
+      {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['operationId', 'title', 'description', 'category', 'expectedStatus'],
+          properties: {
+            operationId: { type: 'string' },
+            title: { type: 'string' },
+            description: { type: 'string' },
+            category: { type: 'string', enum: ['POSITIVE', 'NEGATIVE', 'BOUNDARY', 'STATEFUL', 'SECURITY'] },
+            pathOverride: { type: 'string' },
+            bodyJson: { type: 'string' },
+            expectedStatus: { type: 'integer' },
+          },
         },
       },
-    });
-    const parsedAi = JSON.parse(rawText) as Array<{
+      {
+        ...options,
+        cacheKey: `suite:${opsFingerprint}`,
+        operationHash: opsFingerprint,
+      },
+    );
+
+    const parsedAi = JSON.parse(aiRes.text) as Array<{
       operationId: string;
       title: string;
       description: string;
@@ -1546,7 +1926,7 @@ ${JSON.stringify(compactOps)}`;
       const op = opMap.get(item.operationId);
       if (!op) continue;
       const recipe = recipeMap.get(op.operationId);
-      const cat: TestCategory = ['POSITIVE', 'NEGATIVE', 'BOUNDARY'].includes(item.category)
+      const cat: TestCategory = ['POSITIVE', 'NEGATIVE', 'BOUNDARY', 'STATEFUL', 'SECURITY'].includes(item.category)
         ? item.category
         : 'POSITIVE';
 
@@ -1576,7 +1956,9 @@ ${JSON.stringify(compactOps)}`;
       const usesSetupVars = Array.from(requestBlob.matchAll(/\{\{([^}]+)\}\}/g)).some((m) =>
         extractedNames.has(m[1].trim()),
       );
-      const activeSetup = cat === 'POSITIVE' || usesSetupVars ? recipeSteps : [];
+      const needsAuthSetup =
+        Boolean(op.authHeader) && extractedNames.has('authToken') && item.expectedStatus !== 401;
+      const activeSetup = cat === 'POSITIVE' || usesSetupVars || needsAuthSetup ? recipeSteps : [];
       const providedVars = new Set<string>(
         activeSetup.flatMap((s) => s.extractions.map((e) => e.variableName)),
       );
@@ -1592,9 +1974,7 @@ ${JSON.stringify(compactOps)}`;
       const resolvedExpectedStatus = expects2xx
         ? op.responseStatuses.includes(String(item.expectedStatus))
           ? item.expectedStatus
-          : op.responseStatuses.includes('201')
-            ? 201
-            : 200
+          : pickSuccessStatus(op)
         : item.expectedStatus;
 
       const aiAssertions: TestAssertion[] =
@@ -1620,7 +2000,7 @@ ${JSON.stringify(compactOps)}`;
         request: {
           method: op.method,
           path: cleanPath,
-          headers: buildDefaultHeaders(op),
+          headers: buildDefaultHeaders(op, providedVars.has('authToken')),
           body: cleanBody,
         },
         assertions: aiAssertions,
@@ -1636,15 +2016,24 @@ ${JSON.stringify(compactOps)}`;
         variant: 'V1_ORIGINAL',
         enabled: true,
         dependencyFootprint: buildDependencyFootprint(partial, spec),
+        operationSchemaHash: computeOperationSchemaHash(op),
+        lifecycleStatus: 'DRAFT',
         createdAt: now,
         updatedAt: now,
       });
     }
 
+    const validatedBundle = validateSuiteContracts(merged, spec, recipes, {
+      autoFix: true,
+      attachSchemaAssertions: true,
+    });
+
+    const aiCount = validatedBundle.testCases.length - schemaTests.length;
+    const cacheTag = aiRes.cached ? ' [0-token SHA-256 Cache Hit]' : '';
     return {
-      testCases: merged,
+      testCases: validatedBundle.testCases,
       usedAi: true,
-      aiNote: `Generated ${schemaTests.length} schema-rule tests + ${merged.length - schemaTests.length} Gemini (${model}) semantic tests.`,
+      aiNote: `Generated ${schemaTests.length} schema-rule tests + ${aiCount} AI (${aiRes.modelUsed}) tests${cacheTag} • Validated: ${validatedBundle.summary.validCount}/${validatedBundle.summary.total}.`,
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -1652,7 +2041,7 @@ ${JSON.stringify(compactOps)}`;
     return {
       testCases: schemaTests,
       usedAi: false,
-      aiNote: `Gemini call failed (${msg}); fell back cleanly to ${schemaTests.length} Schema-Rule tests.`,
+      aiNote: `AI call failed (${msg}); fell back cleanly to ${schemaTests.length} validated Schema-Rule tests.`,
     };
   }
 }

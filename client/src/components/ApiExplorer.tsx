@@ -47,7 +47,7 @@ export function ApiExplorer({
   const t = dict[lang];
   const [importMode, setImportMode] = useState<'URL' | 'RAW'>('URL');
   const [rawInput, setRawInput] = useState('');
-  const [versionLabel, setVersionLabel] = useState('V1');
+  const [versionLabel, setVersionLabel] = useState('');
   const [baseUrlOverride, setBaseUrlOverride] = useState('');
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -97,9 +97,15 @@ export function ApiExplorer({
     setError(null);
     setImporting(true);
     try {
+      const trimmedRaw = rawInput.trim();
+      const pastedUrlInRaw = importMode === 'RAW' && /^https?:\/\/\S+$/i.test(trimmedRaw);
+      if (pastedUrlInRaw) {
+        onUrlInputChange(trimmedRaw);
+        setImportMode('URL');
+      }
       const res = await api.importSpec({
-        url: importMode === 'URL' ? urlInput : undefined,
-        rawContent: importMode === 'RAW' ? rawInput : undefined,
+        url: importMode === 'URL' ? urlInput : pastedUrlInRaw ? trimmedRaw : undefined,
+        rawContent: importMode === 'RAW' && !pastedUrlInRaw ? rawInput : undefined,
         baseUrlOverride: baseUrlOverride || undefined,
         versionLabel,
       });
@@ -274,15 +280,13 @@ export function ApiExplorer({
 
             <div className="md:col-span-1">
               <label htmlFor="ver-label" className="sr-only">Version Label</label>
-              <select
+              <input
                 id="ver-label"
                 value={versionLabel}
                 onChange={(e) => setVersionLabel(e.target.value)}
-                className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded-md font-medium bg-white"
-              >
-                <option value="V1">V1</option>
-                <option value="V2">V2</option>
-              </select>
+                placeholder={t.specLabelPlaceholder}
+                className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded-md bg-white"
+              />
             </div>
 
             <div className="md:col-span-2">
@@ -550,7 +554,7 @@ export function ApiExplorer({
                       <div>
                         <div className="flex items-center gap-2">
                           <h3 className="text-xs font-bold uppercase tracking-wider text-blue-950">
-                            {t.recipeHeading} ({selectedRecipe.versionLabel})
+                            {t.recipeHeading}
                           </h3>
                           <span
                             className={`px-2 py-0.5 text-[10px] font-bold rounded-full ${

@@ -40,16 +40,57 @@ export function resolveSwaggerSpecUrlFromHtml(htmlOrJs: string, pageUrl: string)
     // ignore invalid URL parse
   }
 
+  let pageHost = '';
+  try {
+    pageHost = new URL(pageUrl).host.toLowerCase();
+  } catch {
+    // ignore
+  }
+
   const patterns = [
-    /\burl\s*:\s*["']([^"']+\.(?:json|ya?ml)[^"']*)["']/i,
-    /\burl\s*:\s*["']([^"']*(?:openapi|swagger|api-docs)[^"']*)["']/i,
+    /SwaggerUI(?:Bundle)?\s*\(\s*\{[\s\S]*?["']?\burl\b["']?\s*:\s*["']([^"']+)["']/i,
+    /["']?\burl\b["']?\s*:\s*["']([^"']+\.(?:json|ya?ml)[^"']*)["']/i,
+    /["']?\burl\b["']?\s*:\s*["']([^"']*(?:openapi|swagger|api-docs|schema)[^"']*)["']/i,
     /spec-url\s*=\s*["']([^"']+)["']/i,
-    /\burls\s*:\s*\[\s*\{[^}]*\burl\s*:\s*["']([^"']+)["']/i,
+    /["']?\burls\b["']?\s*:\s*\[\s*\{[^}]*["']?\burl\b["']?\s*:\s*["']([^"']+)["']/i,
   ];
   for (const re of patterns) {
     const match = htmlOrJs.match(re);
     if (match?.[1]) {
-      return new URL(match[1], pageUrl).toString();
+      const resolved = new URL(match[1], pageUrl);
+      if (resolved.host.toLowerCase() === 'petstore.swagger.io' && pageHost && pageHost !== 'petstore.swagger.io') {
+        continue;
+      }
+      return resolved.toString();
+    }
+  }
+  return null;
+}
+
+function extractEmbeddedSwaggerDoc(jsText: string): string | null {
+  const m = jsText.match(/["']?swaggerDoc["']?\s*:\s*\{/);
+  if (!m || m.index === undefined) return null;
+  const start = jsText.indexOf('{', m.index);
+  if (start < 0) return null;
+  let depth = 0;
+  let inStr = false;
+  let esc = false;
+  for (let i = start; i < jsText.length; i += 1) {
+    const ch = jsText[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') inStr = true;
+    else if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        const candidate = jsText.slice(start, i + 1);
+        return isLikelyOpenApiText(candidate) ? candidate : null;
+      }
     }
   }
   return null;
@@ -133,6 +174,11 @@ export async function fetchOpenApiSpecFromUrl(inputUrl: string): Promise<{
           if (found) return found;
         }
 
+        const embeddedDoc = extractEmbeddedSwaggerDoc(jsText);
+        if (embeddedDoc) {
+          return { rawText: embeddedDoc, resolvedSpecUrl: inputUrl };
+        }
+
         // Check Springdoc / NestJS configUrl JSON
         const cfgMatch = jsText.match(/\bconfigUrl\s*:\s*["']([^"']+)["']/i);
         if (cfgMatch?.[1]) {
@@ -156,7 +202,13 @@ export async function fetchOpenApiSpecFromUrl(inputUrl: string): Promise<{
 
     // 3. Well-known OpenAPI / Swagger endpoint fallback probe
     const wellKnownPaths = [
+      '../schema/',
+      '../swagger.json',
+      '../openapi.json',
+      './swagger.json',
+      './openapi.json',
       '/openapi.json',
+      '/schema/',
       '/api/v3/openapi.json',
       '/api/v31/openapi.json',
       '/v3/api-docs',
@@ -231,10 +283,41 @@ function resolveRef(
   return out;
 }
 
-function normalizeSchemaVariant(schema: Record<string, unknown>): {
+function flattenAllOfSchema(schema: Record<string, unknown>): Record<string, unknown> {
+  if (!Array.isArray(schema.allOf)) return schema;
+  const mergedProps: Record<string, unknown> = {
+    ...((schema.properties as Record<string, unknown> | undefined) ?? {}),
+  };
+  const mergedReq = new Set<string>(
+    Array.isArray(schema.required) ? (schema.required as string[]) : [],
+  );
+  let disallowExtra = schema.additionalProperties === false;
+  for (const part of schema.allOf) {
+    if (!part || typeof part !== 'object') continue;
+    const flatPart = flattenAllOfSchema(part as Record<string, unknown>);
+    if (flatPart.properties && typeof flatPart.properties === 'object') {
+      Object.assign(mergedProps, flatPart.properties);
+    }
+    if (Array.isArray(flatPart.required)) {
+      for (const r of flatPart.required as string[]) mergedReq.add(r);
+    }
+    if (flatPart.additionalProperties === false) disallowExtra = true;
+  }
+  const { allOf: _omit, ...rest } = schema;
+  return {
+    ...rest,
+    type: rest.type ?? (Object.keys(mergedProps).length > 0 ? 'object' : undefined),
+    properties: mergedProps,
+    required: Array.from(mergedReq),
+    ...(disallowExtra ? { additionalProperties: false } : {}),
+  };
+}
+
+function normalizeSchemaVariant(rawSchema: Record<string, unknown>): {
   effective: Record<string, unknown>;
   nullable: boolean;
 } {
+  const schema = flattenAllOfSchema(rawSchema);
   let nullable = Boolean(schema.nullable);
   if (Array.isArray(schema.type)) {
     const types = schema.type.filter((t) => t !== 'null');
@@ -350,6 +433,7 @@ interface ProducerEntry {
   pathParamCount: number;
   requiredInputCount: number;
   has201: boolean;
+  requiresAuth: boolean;
   collectionStem: string;
 }
 
@@ -418,6 +502,7 @@ function collectProducers(operations: ParsedOperation[]): ProducerEntry[] {
         pathParamCount: op.pathParams.length,
         requiredInputCount: reqCount,
         has201,
+        requiresAuth: Boolean(op.authHeader),
         collectionStem,
       });
     };
@@ -458,7 +543,7 @@ function collectProducers(operations: ParsedOperation[]): ProducerEntry[] {
         emitAliasesForBareId('$.id', topLevelIds);
       }
 
-      // Collection list wrapper (only when response has no top-level entity *Id, e.g. ProductList { items: [...] })
+      // Collection list or single-entity envelope wrapper (e.g. { items: [...] } or { data: { id: "..." } })
       if (topLevelIds.length === 0) {
         for (const [wrapKey, wrapSchema] of Object.entries(props)) {
           if (wrapSchema?.type === 'array' && wrapSchema.items && typeof wrapSchema.items === 'object') {
@@ -469,6 +554,19 @@ function collectProducers(operations: ParsedOperation[]): ProducerEntry[] {
             }
             if (itemIds.some((k) => k.toLowerCase() === 'id')) {
               emitAliasesForBareId(`$.${wrapKey}[0].id`, itemIds);
+            }
+          } else if (
+            (wrapSchema?.type === 'object' || wrapSchema?.properties) &&
+            wrapSchema.properties &&
+            typeof wrapSchema.properties === 'object'
+          ) {
+            const subProps = wrapSchema.properties as Record<string, unknown>;
+            const subIds = Object.keys(subProps).filter((k) => isIdFieldName(k));
+            for (const subPropName of subIds) {
+              pushProducer(subPropName, `$.${wrapKey}.${subPropName}`);
+            }
+            if (subIds.some((k) => k.toLowerCase() === 'id')) {
+              emitAliasesForBareId(`$.${wrapKey}.id`, subIds);
             }
           }
         }
@@ -493,7 +591,7 @@ function rankProducerForField(fieldName: string, p: ProducerEntry, consumerPath:
   else if (pathHasStem) score += 60;
 
   if (p.method === 'POST' && p.pathParamCount === 0) {
-    score += p.has201 ? 70 : 45;
+    score += p.has201 || p.requiresAuth ? 85 : 45;
   } else if (p.method === 'GET' && p.pathParamCount === 0) {
     score += p.requiredInputCount === 0 ? 55 : 35;
   }
@@ -517,7 +615,9 @@ export function parseOpenApiSpec(
   let doc: Record<string, unknown>;
   if (typeof rawInput === 'string') {
     const trimmed = rawInput.trim();
-    doc = trimmed.startsWith('{') ? JSON.parse(trimmed) : (YAML.parse(trimmed) as Record<string, unknown>);
+    doc = trimmed.startsWith('{')
+      ? JSON.parse(trimmed)
+      : (YAML.parse(trimmed, { maxAliasCount: -1 }) as Record<string, unknown>);
   } else {
     doc = rawInput;
   }
@@ -555,6 +655,36 @@ export function parseOpenApiSpec(
   }
   baseUrl = baseUrl.replace(/\/+$/, '');
 
+  const rawSecuritySchemes = (
+    doc.securityDefinitions ??
+    ((doc.components as Record<string, unknown> | undefined)?.securitySchemes as Record<string, unknown> | undefined) ??
+    {}
+  ) as Record<string, Record<string, unknown>>;
+
+  const resolveAuthHeader = (secList: unknown): ParsedOperation['authHeader'] => {
+    if (!Array.isArray(secList) || secList.length === 0) return undefined;
+    let fallbackApiKeyHeader: ParsedOperation['authHeader'];
+    for (const secReq of secList) {
+      if (!secReq || typeof secReq !== 'object') continue;
+      for (const schemeName of Object.keys(secReq as Record<string, unknown>)) {
+        const scheme = resolveRef(rawSecuritySchemes[schemeName], doc);
+        const sType = String(scheme.type || '').toLowerCase();
+        if (sType === 'http' && String(scheme.scheme || '').toLowerCase() === 'bearer') {
+          return { headerName: 'Authorization', valueTemplate: 'Bearer {{authToken}}' };
+        }
+        if (sType === 'apikey' && String(scheme.in || '').toLowerCase() === 'header' && typeof scheme.name === 'string') {
+          const hName = scheme.name;
+          const isBearer = hName.toLowerCase() === 'authorization' && /bearer/i.test(String(scheme.description || ''));
+          fallbackApiKeyHeader = {
+            headerName: hName,
+            valueTemplate: isBearer ? 'Bearer {{authToken}}' : '{{authToken}}',
+          };
+        }
+      }
+    }
+    return fallbackApiKeyHeader;
+  };
+
   const paths = (doc.paths ?? {}) as Record<string, Record<string, unknown>>;
   const operations: ParsedOperation[] = [];
 
@@ -588,11 +718,28 @@ export function parseOpenApiSpec(
       for (const rawP of mergedParams) {
         const p = resolveRef(rawP, doc);
         const name = String(p.name || '');
-        const loc = String(p.in || 'query') as FieldConstraint['in'];
+        const rawLoc = String(p.in || 'query');
+        // Swagger 2.0 formData parameter support
+        if (rawLoc === 'formData') {
+          if (String(p.type || '').toLowerCase() === 'file') continue;
+          if (!requestContentType) requestContentType = 'application/x-www-form-urlencoded';
+          const pSchema = resolveRef(p.schema ?? p, doc);
+          bodyFields.push(
+            buildFieldConstraint(
+              name,
+              'body',
+              pSchema,
+              Boolean(p.required),
+              typeof p.description === 'string' ? p.description : undefined,
+            ),
+          );
+          continue;
+        }
+        const loc = rawLoc as FieldConstraint['in'];
         // Swagger 2.0 body parameter support
         if (loc === 'body') {
           if (!requestBodySchema && p.schema) {
-            requestBodySchema = resolveRef(p.schema, doc);
+            requestBodySchema = flattenAllOfSchema(resolveRef(p.schema, doc));
             if (requestBodySchema.additionalProperties === false) {
               disallowAdditionalProperties = true;
             }
@@ -627,7 +774,7 @@ export function parseOpenApiSpec(
         const jsonMedia = content['application/json'] ?? Object.values(content)[0];
         if (jsonMedia && typeof jsonMedia === 'object') {
           exampleBody = extractExampleFromMediaOrParam(jsonMedia);
-          requestBodySchema = resolveRef(jsonMedia.schema ?? {}, doc);
+          requestBodySchema = flattenAllOfSchema(resolveRef(jsonMedia.schema ?? {}, doc));
           if (requestBodySchema.additionalProperties === false) {
             disallowAdditionalProperties = true;
           }
@@ -662,6 +809,8 @@ export function parseOpenApiSpec(
 
       const description = typeof op.description === 'string' ? op.description : '';
       const hasConflict409 = responseStatuses.includes('409');
+      const effectiveSecurity = Array.isArray(op.security) ? op.security : doc.security;
+      const authHeader = resolveAuthHeader(effectiveSecurity);
 
       operations.push({
         operationId,
@@ -681,6 +830,7 @@ export function parseOpenApiSpec(
         hasConflict409,
         stateHints: extractStateHints(description, hasConflict409, response409Desc),
         candidateLinks: [],
+        authHeader,
         exampleBody,
         exampleParams: Object.keys(exampleParams).length > 0 ? exampleParams : undefined,
       });
@@ -727,7 +877,7 @@ export function parseOpenApiSpec(
   return {
     id: options.id || `spec_${crypto.randomUUID().slice(0, 8)}`,
     title: typeof info.title === 'string' ? info.title : 'Imported OpenAPI Spec',
-    versionLabel: options.versionLabel || 'V1',
+    versionLabel: options.versionLabel || (typeof info.version === 'string' ? info.version : '1.0.0'),
     openApiVersion: String(doc.openapi || doc.swagger || '3.0.0'),
     specVersion: typeof info.version === 'string' ? info.version : '1.0.0',
     baseUrl,

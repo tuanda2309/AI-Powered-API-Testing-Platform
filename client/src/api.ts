@@ -1,14 +1,33 @@
 import type {
+  AiProvider,
+  AiSettingsSummary,
   BaselineRecord,
+  HealSuiteResult,
+  ImpactForecast,
+  MaintenanceAnalysisReport,
   PrerequisiteRecipe,
+  RegressionComparison,
   SpecRecord,
   StepExecutionTrace,
   TestCase,
   TestResultRecord,
   TestRunRecord,
 } from '../../shared/types';
+import { displaySpecVersion } from '../../shared/specVersion';
 
 export type CleanSpec = Omit<SpecRecord, 'rawSpec'>;
+export type AdaptationPreview = { id: string; plan: HealSuiteResult };
+export type ForecastDetail = {
+  forecast: ImpactForecast;
+  comparison?: RegressionComparison;
+  preview?: AdaptationPreview;
+  applied: boolean;
+};
+
+export function specLabel(spec: Pick<SpecRecord, 'title' | 'versionLabel' | 'specVersion'>): string {
+  const label = displaySpecVersion(spec);
+  return label ? `${spec.title} · ${label}` : spec.title;
+}
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const resp = await fetch(url, {
@@ -35,11 +54,20 @@ export const api = {
       body: JSON.stringify({ password }),
     }),
 
-  getSettings: () =>
-    requestJson<{ hasApiKey: boolean; maskedKey: string; model: string }>('/api/settings'),
+  getSettings: () => requestJson<AiSettingsSummary>('/api/settings'),
 
-  saveSettings: (payload: { apiKey?: string; model?: string; clearKey?: boolean }) =>
-    requestJson<{ hasApiKey: boolean; maskedKey: string; model: string }>('/api/settings', {
+  saveSettings: (payload: {
+    apiKey?: string;
+    apiKeys?: string;
+    model?: string;
+    clearKey?: boolean;
+    provider?: AiProvider;
+    openAiBaseUrl?: string;
+    openAiApiKey?: string;
+    openAiModel?: string;
+    clearCache?: boolean;
+  }) =>
+    requestJson<AiSettingsSummary>('/api/settings', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -98,6 +126,7 @@ export const api = {
       mode: 'HYBRID' | 'SCHEMA_ONLY' | 'AI_ONLY';
       operationIds?: string[];
       preserveExistingAi?: boolean;
+      forceRefreshAi?: boolean;
     },
   ) =>
     requestJson<{
@@ -105,13 +134,31 @@ export const api = {
       recipes?: PrerequisiteRecipe[];
       usedAi: boolean;
       aiNote?: string;
-    }>(
-      `/api/specs/${specId}/tests/generate`,
+    }>(`/api/specs/${specId}/tests/generate`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  validateTests: (specId: string, autoFix = true) =>
+    requestJson<{
+      summary: { total: number; validCount: number; invalidCount: number; warningCount: number };
+      testCases: TestCase[];
+    }>(`/api/specs/${specId}/tests/validate`, {
+      method: 'POST',
+      body: JSON.stringify({ autoFix }),
+    }),
+
+  approveTests: (specId: string, testCaseIds?: string[]) =>
+    requestJson<{ approvedCount: number; testCases: TestCase[] }>(
+      `/api/specs/${specId}/tests/approve`,
       {
         method: 'POST',
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ testCaseIds }),
       },
     ),
+
+  getPlaywrightCode: (testId: string) =>
+    requestJson<{ fileName: string; code: string }>(`/api/tests/${testId}/playwright-code`),
 
   createTest: (specId: string, payload: Partial<TestCase>) =>
     requestJson<{ testCase: TestCase }>(`/api/specs/${specId}/tests`, {
@@ -139,7 +186,12 @@ export const api = {
 
   runTests: (
     specId: string,
-    payload: { targetBaseUrl?: string; testCaseIds?: string[]; operationIds?: string[] },
+    payload: {
+      targetBaseUrl?: string;
+      testCaseIds?: string[];
+      operationIds?: string[];
+      engine?: 'PLAYWRIGHT' | 'IN_PROCESS';
+    },
   ) =>
     requestJson<{ run: TestRunRecord; results: TestResultRecord[] }>(
       `/api/specs/${specId}/runs`,
@@ -157,6 +209,33 @@ export const api = {
 
   getRun: (runId: string) =>
     requestJson<{ run: TestRunRecord; results: TestResultRecord[] }>(`/api/runs/${runId}`),
+
+  analyzeForecast: (baselineId: string, targetSpecId: string) =>
+    requestJson<MaintenanceAnalysisReport>('/api/maintain/forecast-analysis', {
+      method: 'POST',
+      body: JSON.stringify({ baselineId, targetSpecId }),
+    }),
+
+  lockForecast: (baselineId: string, targetSpecId: string, selectedTestIds: string[], notes: string) =>
+    requestJson<{ forecast: ImpactForecast }>('/api/maintain/forecasts', {
+      method: 'POST',
+      body: JSON.stringify({ baselineId, targetSpecId, selectedTestIds, notes }),
+    }),
+
+  listForecasts: () => requestJson<{ forecasts: ImpactForecast[] }>('/api/maintain/forecasts'),
+  getForecast: (id: string) => requestJson<ForecastDetail>(`/api/maintain/forecasts/${id}`),
+  probeForecast: (id: string, targetBaseUrl: string) =>
+    requestJson<{ comparison: RegressionComparison }>(`/api/maintain/forecasts/${id}/probe`, {
+      method: 'POST', body: JSON.stringify({ targetBaseUrl }),
+    }),
+  previewAdaptation: (id: string) =>
+    requestJson<{ preview: AdaptationPreview }>(`/api/maintain/forecasts/${id}/preview`, { method: 'POST' }),
+  applyAdaptation: (id: string, previewId: string) =>
+    requestJson<{ applied: boolean }>(`/api/maintain/forecasts/${id}/apply`, {
+      method: 'POST', body: JSON.stringify({ previewId }),
+    }),
+  runAdaptation: (id: string) =>
+    requestJson<{ comparison: RegressionComparison }>(`/api/maintain/forecasts/${id}/run`, { method: 'POST' }),
 
   listBaselines: (specId?: string) =>
     requestJson<{ baselines: BaselineRecord[] }>(

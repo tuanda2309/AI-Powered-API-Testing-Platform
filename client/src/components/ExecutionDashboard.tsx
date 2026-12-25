@@ -7,6 +7,7 @@ import {
   XCircle,
   AlertOctagon,
   Activity,
+  ExternalLink,
   Trash2,
 } from 'lucide-react';
 import { api, type CleanSpec } from '../api';
@@ -57,10 +58,8 @@ export function ExecutionDashboard({
   const [selectedResultId, setSelectedResultId] = useState<string | null>(null);
 
   const [showLockModal, setShowLockModal] = useState(false);
-  const [baselineName, setBaselineName] = useState('QG2 Official V1 Baseline');
-  const [baselineNotes, setBaselineNotes] = useState(
-    'Frozen V1 contract execution baseline with dynamic self-provisioned IDs.',
-  );
+  const [baselineName, setBaselineName] = useState('');
+  const [baselineNotes, setBaselineNotes] = useState('');
   const [lockMsg, setLockMsg] = useState<string | null>(null);
   const [clearingRuns, setClearingRuns] = useState(false);
   const [runHistoryMsg, setRunHistoryMsg] = useState<string | null>(null);
@@ -95,12 +94,12 @@ export function ExecutionDashboard({
       const res = await api.lockBaseline({
         specId: activeSpec.id,
         runId: activeRun.id,
-        name: baselineName,
+        name: baselineName.trim() || t.defaultBaselineName,
         notes: baselineNotes,
       });
       onBaselineLocked(res.baseline);
       setShowLockModal(false);
-      setLockMsg(`Locked baseline "${res.baseline.name}" (${res.baseline.id}). Ready in Tab 4!`);
+      setLockMsg(t.baselineSaved);
     } catch (err) {
       setLockMsg(`Error: ${err instanceof Error ? err.message : String(err)}`);
     }
@@ -121,9 +120,7 @@ export function ExecutionDashboard({
       const deletedRuns = await onClearRuns();
       setRunHistoryMsg(t.runsCleared.replace('{count}', String(deletedRuns)));
     } catch (err) {
-      setRunHistoryMsg(
-        `${t.clearRunsError}: ${err instanceof Error ? err.message : String(err)}`,
-      );
+      setRunHistoryMsg(`${t.clearRunsError}: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setClearingRuns(false);
     }
@@ -186,7 +183,7 @@ export function ExecutionDashboard({
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 justify-end">
+          <div className="flex flex-wrap items-center gap-2">
             {runs.length > 0 && (
               <>
                 <select
@@ -205,8 +202,8 @@ export function ExecutionDashboard({
                   type="button"
                   disabled={running || clearingRuns}
                   onClick={handleClearRuns}
-                  className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 border border-rose-200 text-rose-700 text-xs font-semibold rounded-md flex items-center gap-1.5 cursor-pointer"
                   title={t.clearRunsHint}
+                  className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 border border-rose-200 text-rose-700 text-xs font-semibold rounded-md flex items-center gap-1.5 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   {clearingRuns ? t.clearingRunsBtn : t.clearRunsBtn}
@@ -236,13 +233,18 @@ export function ExecutionDashboard({
         {/* Report Export Bar */}
         {activeRun && (
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
-            <div className="text-slate-500">
-              Run <code className="text-slate-800">{activeRun.id}</code> &bull;{' '}
-              <code className="text-slate-800">{activeRun.targetBaseUrl}</code> &bull; {t.observedHttpCodes}{' '}
+            <div className="text-slate-500 flex flex-wrap items-center gap-1.5">
+              <span className="px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-indigo-100 text-indigo-800 border border-indigo-200">
+                {activeRun.executionEngine === 'PLAYWRIGHT' ? '@playwright/test' : 'In-Process'}
+              </span>
+              <span>
+                Run <code className="text-slate-800">{activeRun.id}</code> &bull;{' '}
+                <code className="text-slate-800">{activeRun.targetBaseUrl}</code> &bull; {t.observedHttpCodes}
+              </span>
               {cov?.observedStatusCodes.map((code) => (
                 <span
                   key={code}
-                  className="inline-block ml-1 px-1.5 py-0.5 font-mono text-[11px] bg-slate-100 border border-slate-200 rounded text-slate-800"
+                  className="inline-block px-1.5 py-0.5 font-mono text-[11px] bg-slate-100 border border-slate-200 rounded text-slate-800"
                 >
                   {code}
                 </span>
@@ -251,6 +253,24 @@ export function ExecutionDashboard({
 
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-slate-500 font-medium">{t.exportEvidence}</span>
+              {activeRun.playwrightReportAvailable && (
+                <a
+                  href={`/api/runs/${activeRun.id}/playwright-report/index.html`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-semibold rounded flex items-center gap-1 text-[11px]"
+                >
+                  <ExternalLink className="w-3 h-3" />
+                  {t.openPlaywrightReport}
+                </a>
+              )}
+              <a
+                href={`/api/specs/${activeSpec.id}/playwright/export`}
+                className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded flex items-center gap-1 text-[11px]"
+              >
+                <Download className="w-3 h-3" />
+                Playwright (.zip)
+              </a>
               {(['xlsx', 'html', 'json', 'csv', 'md'] as const).map((fmt) => (
                 <a
                   key={fmt}
@@ -287,10 +307,9 @@ export function ExecutionDashboard({
             <div className="grid grid-cols-1 md:grid-cols-12 gap-2">
               <input
                 type="text"
-                required
                 value={baselineName}
+                placeholder={t.defaultBaselineName}
                 onChange={(e) => setBaselineName(e.target.value)}
-                placeholder="Baseline Name"
                 className="md:col-span-4 px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white"
               />
               <input

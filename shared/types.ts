@@ -53,6 +53,10 @@ export interface ParsedOperation {
   hasConflict409: boolean;
   stateHints: string[];
   candidateLinks: CandidateLink[];
+  authHeader?: {
+    headerName: string;
+    valueTemplate: string;
+  };
   exampleBody?: unknown;
   exampleParams?: Record<string, unknown>;
 }
@@ -112,7 +116,45 @@ export type AssertionType =
   | 'JSON_PATH_TYPE'
   | 'JSON_PATH_GT'
   | 'JSON_PATH_GTE'
-  | 'RESPONSE_TIME_MS_LT';
+  | 'RESPONSE_TIME_MS_LT'
+  | 'JSON_SCHEMA';
+
+export type TestLifecycleStatus =
+  | 'DRAFT'
+  | 'VALIDATED'
+  | 'APPROVED'
+  | 'NEEDS_UPDATE'
+  | 'DEPRECATED';
+
+export type ValidationSeverity = 'ERROR' | 'WARNING';
+
+export interface ValidationIssue {
+  code: string;
+  severity: ValidationSeverity;
+  message: string;
+  autoFixable?: boolean;
+}
+
+export interface ValidationReport {
+  valid: boolean;
+  status: 'VALIDATED' | 'INVALID_CONTRACT';
+  checkedAt: string;
+  issues: ValidationIssue[];
+}
+
+export type AiProvider = 'gemini' | 'openai-compatible';
+
+export interface AiSettingsSummary {
+  hasApiKey: boolean;
+  maskedKey: string;
+  keyPoolSize: number;
+  model: string;
+  provider: AiProvider;
+  openAiBaseUrl?: string;
+  openAiModel?: string;
+  hasOpenAiKey?: boolean;
+  cacheEntriesCount?: number;
+}
 
 export interface TestAssertion {
   id: string;
@@ -163,6 +205,9 @@ export interface TestCase {
   teardownSteps: ExecutionStep[];
   dependencyFootprint: DependencyFootprint;
   source: 'AI' | 'SCHEMA' | 'HYBRID' | 'MANUAL';
+  lifecycleStatus?: TestLifecycleStatus;
+  validation?: ValidationReport;
+  operationSchemaHash?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -248,6 +293,8 @@ export interface TestRunRecord {
   setupErrors: number;
   intentionalIncompatibilities: number;
   coverage: CoverageMetrics;
+  executionEngine?: 'PLAYWRIGHT' | 'IN_PROCESS';
+  playwrightReportAvailable?: boolean;
   startedAt: string;
   finishedAt: string;
   results?: TestResultRecord[];
@@ -268,4 +315,152 @@ export interface BaselineRecord {
     run: TestRunRecord;
     results: TestResultRecord[];
   };
+}
+
+export interface OperationFieldChange {
+  field: string;
+  location: 'path' | 'query' | 'body' | 'response' | 'status' | 'auth' | 'requestContentType';
+  changeType: 'ADDED_REQUIRED' | 'ADDED_OPTIONAL' | 'REMOVED' | 'CONSTRAINT_CHANGED';
+  breaking: boolean;
+  summary: string;
+  responseStatus?: string;
+}
+
+export interface ModifiedOperationDiff {
+  operationId: string;
+  baseOperationId?: string;
+  method: HttpMethod;
+  path: string;
+  breaking: boolean;
+  changes: OperationFieldChange[];
+}
+
+export interface OpenApiDiffReport {
+  baseSpecId: string;
+  targetSpecId: string;
+  addedOperations: {
+    operationId: string;
+    method: HttpMethod;
+    path: string;
+    summary: string;
+  }[];
+  removedOperations: {
+    operationId: string;
+    method: HttpMethod;
+    path: string;
+  }[];
+  modifiedOperations: ModifiedOperationDiff[];
+  breakingCount: number;
+  nonBreakingCount: number;
+}
+
+export type TestImpactClassification =
+  | 'UNAFFECTED'
+  | 'DIRECT_CONTRACT_IMPACT'
+  | 'TRANSITIVE_SETUP_IMPACT'
+  | 'DEPRECATED_ENDPOINT';
+
+export interface ImpactedTestRecord {
+  testCaseId: string;
+  stableId: string;
+  operationId: string;
+  title: string;
+  category: TestCategory;
+  classification: TestImpactClassification;
+  reasons: string[];
+  recommendedAction: string;
+}
+
+export interface MaintenanceAnalysisReport {
+  diff: OpenApiDiffReport;
+  impacts: ImpactedTestRecord[];
+  changeImpacts: {
+    operationId: string;
+    field: string;
+    location: OperationFieldChange['location'] | 'endpoint';
+    summary: string;
+    direct: string[];
+    setup: string[];
+    teardown: string[];
+  }[];
+  summary: {
+    totalBaseTests: number;
+    unaffected: number;
+    directImpact: number;
+    transitiveSetupImpact: number;
+    deprecated: number;
+  };
+}
+
+export interface ImpactForecast {
+  id: string;
+  baselineId: string;
+  baselineRunId: string;
+  baseSpecId: string;
+  targetSpecId: string;
+  baseTitle: string;
+  targetTitle: string;
+  targetBaseUrl: string;
+  analysis: MaintenanceAnalysisReport;
+  selectedTestIds: string[];
+  selectionMode: 'AFFECTED_ONLY' | 'CUSTOM' | 'FULL_REGRESSION';
+  notes: string;
+  lockedAt: string;
+  specDiffHash: string;
+  probeTestCount: number;
+  baselineInputsRecorded: boolean;
+}
+
+export type RegressionOutcome =
+  | 'UNCHANGED_PASS'
+  | 'HEALED_PASS'
+  | 'INTENTIONAL_BREAKING'
+  | 'TRUE_REGRESSION'
+  | 'NEW_ENDPOINT_PASS'
+  | 'NEW_ENDPOINT_FAIL'
+  | 'DEPRECATED'
+  | 'UNVERIFIED';
+
+export interface RegressionComparisonRow {
+  stableId: string;
+  title: string;
+  selected: boolean;
+  forecastImpact: boolean;
+  observedImpact: boolean | null;
+  baselineVerdict?: TestVerdict;
+  probeVerdict?: TestVerdict;
+  adaptedVerdict?: TestVerdict;
+  outcome: RegressionOutcome;
+  evidence?: string;
+}
+
+export interface RegressionComparison {
+  forecastId: string;
+  targetBaseUrl: string;
+  probeRunId: string;
+  adaptedRunId?: string;
+  generatedAt: string;
+  rows: RegressionComparisonRow[];
+  accuracy: {
+    truePositives: number;
+    falsePositives: number;
+    falseNegatives: number;
+    trueNegatives: number;
+    unverified: number;
+    precision: number | null;
+    recall: number | null;
+    f1: number | null;
+  };
+}
+
+export interface HealSuiteResult {
+  targetSpecId: string;
+  migratedCount: number;
+  autoHealedDirectCount: number;
+  autoHealedSetupCount: number;
+  newOperationsTestsCount: number;
+  deprecatedSkippedCount: number;
+  validatedCount: number;
+  testCases: TestCase[];
+  recipes: PrerequisiteRecipe[];
 }

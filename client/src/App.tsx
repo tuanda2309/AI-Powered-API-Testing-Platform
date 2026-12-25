@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Compass,
+  ShieldCheck,
   Sparkles,
   Activity,
   GitCompare,
@@ -10,10 +11,13 @@ import {
   CheckCircle2,
   AlertTriangle,
   KeyRound,
+  Trash2,
 } from 'lucide-react';
-import { api, type CleanSpec } from './api';
+import { api, specLabel, type CleanSpec } from './api';
 import { dict, type Lang } from './i18n';
 import type {
+  AiProvider,
+  AiSettingsSummary,
   BaselineRecord,
   PrerequisiteRecipe,
   TestCase,
@@ -49,16 +53,23 @@ export function App() {
   const [studioOpFilter, setStudioOpFilter] = useState<string | undefined>(undefined);
   const [running, setRunning] = useState(false);
 
-  // AI Settings Modal
+  // Zero-Cost Hybrid AI Pool Settings Modal
   const [showSettings, setShowSettings] = useState(false);
-  const [aiStatus, setAiStatus] = useState<{ hasApiKey: boolean; maskedKey: string; model: string }>({
+  const [aiStatus, setAiStatus] = useState<AiSettingsSummary>({
     hasApiKey: false,
     maskedKey: '',
-    model: 'gemini-4-hydrogen',
+    keyPoolSize: 0,
+    model: 'gemini-3.5-flash-lite',
+    provider: 'gemini',
+    cacheEntriesCount: 0,
   });
+  const [providerInput, setProviderInput] = useState<AiProvider>('gemini');
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [changingKey, setChangingKey] = useState(false);
-  const [modelInput, setModelInput] = useState('gemini-4-hydrogen');
+  const [modelInput, setModelInput] = useState('gemini-3.5-flash-lite');
+  const [openAiBaseUrlInput, setOpenAiBaseUrlInput] = useState('');
+  const [openAiKeyInput, setOpenAiKeyInput] = useState('');
+  const [openAiModelInput, setOpenAiModelInput] = useState('llama-3.3-70b-versatile');
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [authChecking, setAuthChecking] = useState(true);
   const [authRequired, setAuthRequired] = useState(false);
@@ -79,7 +90,7 @@ export function App() {
       api.listRecipes(specId),
       api.listTests(specId),
       api.listRuns(specId),
-      api.listBaselines(specId),
+      api.listBaselines(),
     ]);
     setRecipes(rcpRes.recipes);
     setTestCases(tcRes.testCases);
@@ -103,10 +114,18 @@ export function App() {
         setAuthRequired(auth.required);
         setAuthenticated(auth.authenticated);
         if (auth.authenticated) {
-          const [specRes, cfgRes] = await Promise.all([api.listSpecs(), api.getSettings()]);
+          const [specRes, cfgRes, blRes] = await Promise.all([
+            api.listSpecs(),
+            api.getSettings(),
+            api.listBaselines(),
+          ]);
           setSpecs(specRes.specs);
           setAiStatus(cfgRes);
-          setModelInput('gemini-4-hydrogen');
+          setModelInput(cfgRes.model || 'gemini-3.5-flash-lite');
+          setProviderInput(cfgRes.provider || 'gemini');
+          setOpenAiBaseUrlInput(cfgRes.openAiBaseUrl || '');
+          setOpenAiModelInput(cfgRes.openAiModel || 'llama-3.3-70b-versatile');
+          setBaselines(blRes.baselines);
           if (specRes.specs.length > 0) {
             setActiveSpecId(specRes.specs[0].id);
             setImportUrlInput(specRes.specs[0].sourceUrl || '');
@@ -127,10 +146,18 @@ export function App() {
     try {
       await api.login(accessPassword);
       setAuthenticated(true);
-      const [specRes, cfgRes] = await Promise.all([api.listSpecs(), api.getSettings()]);
+      const [specRes, cfgRes, blRes] = await Promise.all([
+        api.listSpecs(),
+        api.getSettings(),
+        api.listBaselines(),
+      ]);
       setSpecs(specRes.specs);
       setAiStatus(cfgRes);
-      setModelInput('gemini-4-hydrogen');
+      setModelInput(cfgRes.model || 'gemini-3.5-flash-lite');
+      setProviderInput(cfgRes.provider || 'gemini');
+      setOpenAiBaseUrlInput(cfgRes.openAiBaseUrl || '');
+      setOpenAiModelInput(cfgRes.openAiModel || 'llama-3.3-70b-versatile');
+      setBaselines(blRes.baselines);
       if (specRes.specs.length > 0) {
         setActiveSpecId(specRes.specs[0].id);
         setImportUrlInput(specRes.specs[0].sourceUrl || '');
@@ -138,6 +165,7 @@ export function App() {
       setAccessPassword('');
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : String(err));
+      setAuthenticated(false);
     }
   };
 
@@ -151,9 +179,13 @@ export function App() {
     setSettingsError(null);
     const fresh = await api.getSettings();
     setAiStatus(fresh);
-    setModelInput('gemini-4-hydrogen');
+    setModelInput(fresh.model || 'gemini-3.5-flash-lite');
+    setProviderInput(fresh.provider || 'gemini');
+    setOpenAiBaseUrlInput(fresh.openAiBaseUrl || '');
+    setOpenAiModelInput(fresh.openAiModel || 'llama-3.3-70b-versatile');
+    setOpenAiKeyInput('');
     setApiKeyInput('');
-    setChangingKey(!fresh.hasApiKey);
+    setChangingKey(fresh.keyPoolSize === 0);
     setShowSettings(true);
   };
 
@@ -161,17 +193,24 @@ export function App() {
     targetBaseUrl?: string,
     operationIds?: string[],
     testCaseIds?: string[],
+    overrideSpecId?: string,
   ) => {
-    if (!activeSpec) return;
+    const specId = overrideSpecId || activeSpec?.id;
+    const targetSpec = specs.find((s) => s.id === specId) || activeSpec;
+    if (!specId) return;
+    if (overrideSpecId && overrideSpecId !== activeSpecId) {
+      setActiveSpecId(overrideSpecId);
+    }
     setRunning(true);
     setActiveTab('DASHBOARD');
     try {
-      const res = await api.runTests(activeSpec.id, {
-        targetBaseUrl: targetBaseUrl || activeSpec.baseUrl,
+      const res = await api.runTests(specId, {
+        targetBaseUrl: targetBaseUrl || targetSpec?.baseUrl,
         operationIds,
         testCaseIds,
+        engine: 'PLAYWRIGHT',
       });
-      setRuns((prev) => [res.run, ...prev]);
+      setRuns((prev) => [res.run, ...prev.filter((r) => r.id !== res.run.id)]);
       setActiveRun(res.run);
       setActiveResults(res.results);
     } finally {
@@ -199,18 +238,23 @@ export function App() {
     setSettingsError(null);
     const trimmedKey = apiKeyInput.trim();
 
-    if ((!aiStatus.hasApiKey || changingKey) && !trimmedKey) {
+    if (providerInput === 'gemini' && (aiStatus.keyPoolSize === 0 || changingKey) && !trimmedKey) {
       setSettingsError(t.aiKeyRequiredError);
       return;
     }
 
     try {
       const updated = await api.saveSettings({
-        apiKey: changingKey ? trimmedKey : undefined,
+        provider: providerInput,
+        apiKeys: changingKey ? trimmedKey : undefined,
         model: modelInput,
+        openAiBaseUrl: openAiBaseUrlInput,
+        openAiApiKey: openAiKeyInput || undefined,
+        openAiModel: openAiModelInput,
       });
       setAiStatus(updated);
       setApiKeyInput('');
+      setOpenAiKeyInput('');
       setChangingKey(false);
       setShowSettings(false);
     } catch (err) {
@@ -224,6 +268,12 @@ export function App() {
     setAiStatus(updated);
     setApiKeyInput('');
     setChangingKey(true);
+  };
+
+  const handleClearAiCache = async () => {
+    setSettingsError(null);
+    const updated = await api.saveSettings({ clearCache: true });
+    setAiStatus(updated);
   };
 
   const tabs: Array<{ key: TabKey; label: string; badge?: string | number; icon: React.ReactNode }> = [
@@ -248,7 +298,6 @@ export function App() {
     {
       key: 'REGRESSION',
       label: t.tabRegression,
-      badge: baselines.length || 'Part 2',
       icon: <GitCompare className="w-4 h-4" />,
     },
   ];
@@ -258,13 +307,13 @@ export function App() {
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
         <div className="bg-white border border-slate-200 rounded-lg shadow-sm max-w-sm w-full p-6">
           <div className="w-9 h-9 rounded-md bg-blue-600 text-white flex items-center justify-center font-bold text-sm mb-4">AT</div>
-          <h1 className="text-lg font-bold text-slate-900">AI-Powered API Testing Platform</h1>
-          <p className="text-sm text-slate-600 mt-2">Nhập mật khẩu nhóm để mở không gian làm việc dùng chung.</p>
+          <h1 className="text-lg font-bold text-slate-900">{t.authTitle}</h1>
+          <p className="text-sm text-slate-600 mt-2">{t.authPrompt}</p>
           {authChecking ? (
-            <p className="text-xs text-slate-500 mt-5">Đang kết nối…</p>
+            <p className="text-xs text-slate-500 mt-5">{t.authLoading}</p>
           ) : (
             <form onSubmit={handleLogin} className="mt-5 space-y-3">
-              <label htmlFor="team-access-password" className="block text-xs font-semibold text-slate-700">Mật khẩu nhóm</label>
+              <label htmlFor="team-access-password" className="block text-xs font-semibold text-slate-700">{t.authPassword}</label>
               <input
                 id="team-access-password"
                 type="password"
@@ -275,10 +324,10 @@ export function App() {
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md"
               />
               {authError && <div role="alert" className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded px-3 py-2">{authError}</div>}
-              <button type="submit" className="w-full px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-md">Vào workspace</button>
+              <button type="submit" className="w-full px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-md">{t.authSubmit}</button>
             </form>
           )}
-          <p className="text-[11px] text-slate-500 mt-5">Dữ liệu được chia sẻ với các thành viên dùng chung mật khẩu này.</p>
+          <p className="text-[11px] text-slate-500 mt-5">{t.authSharedNote}</p>
         </div>
       </div>
     );
@@ -290,13 +339,8 @@ export function App() {
       <header className="bg-slate-900 text-white border-b border-slate-800">
         <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-md bg-blue-600 flex items-center justify-center font-bold text-sm">
-              AT
-            </div>
-            <div>
-              <h1 className="text-sm font-bold tracking-tight">{t.appTitle}</h1>
-              <div className="text-[11px] text-slate-400">{t.appSubtitle}</div>
-            </div>
+            <ShieldCheck aria-hidden="true" className="h-6 w-6 text-blue-300" />
+            <h1 className="text-sm font-bold tracking-tight">{t.appTitle}</h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -316,7 +360,7 @@ export function App() {
               >
                 {specs.map((s) => (
                   <option key={s.id} value={s.id}>
-                    [{s.versionLabel}] {s.title} ({s.operations.length} ops)
+                    {specLabel(s)} ({s.operations.length})
                   </option>
                 ))}
               </select>
@@ -367,7 +411,11 @@ export function App() {
               <Settings className="w-3.5 h-3.5" />
               <span>
                 {aiStatus.hasApiKey
-                  ? `${t.aiActivePrefix} (${aiStatus.model})`
+                  ? `${t.aiActivePrefix}: ${
+                      aiStatus.provider === 'openai-compatible'
+                        ? aiStatus.openAiModel || 'OpenAI-Compat'
+                        : `${aiStatus.model}${aiStatus.keyPoolSize > 1 ? ` (${aiStatus.keyPoolSize} keys)` : ''}`
+                    }`
                   : t.aiInactiveLabel}
               </span>
             </button>
@@ -423,7 +471,7 @@ export function App() {
               setSpecs((prev) => [spec, ...prev.filter((s) => s.id !== spec.id)]);
               setActiveSpecId(spec.id);
               setRecipes(newRecipes);
-              setImportUrlInput((prev) => prev.trim() || spec.sourceUrl || '');
+              setImportUrlInput(spec.sourceUrl || '');
             }}
             onSpecUpdated={(updated) => {
               setSpecs((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
@@ -470,10 +518,17 @@ export function App() {
           />
         )}
 
-        {activeTab === 'REGRESSION' && <ChangeRegression lang={lang} baselines={baselines} />}
+        {activeTab === 'REGRESSION' && (
+          <ChangeRegression
+            lang={lang}
+            specs={specs}
+            baselines={baselines}
+            onTestChanges={() => activeSpecId ? loadSpecData(activeSpecId) : Promise.resolve()}
+          />
+        )}
       </main>
 
-      {/* AI Settings Dialog */}
+      {/* Zero-Cost Hybrid AI Pool Settings Dialog */}
       {showSettings && (
         <div
           role="dialog"
@@ -481,7 +536,7 @@ export function App() {
           aria-labelledby="ai-settings-title"
           className="fixed inset-0 bg-slate-950/60 flex items-center justify-center p-4 z-50"
         >
-          <div className="bg-white border border-slate-200 rounded-lg max-w-md w-full p-5 space-y-4">
+          <div className="bg-white border border-slate-200 rounded-lg max-w-lg w-full p-5 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h2 id="ai-settings-title" className="text-sm font-bold text-slate-900">
                 {t.aiModalTitle}
@@ -498,28 +553,49 @@ export function App() {
 
             {/* Active Status Pill */}
             <div
-              className={`text-xs px-3 py-2 rounded-md border flex items-center gap-2 ${
+              className={`text-xs px-3 py-2 rounded-md border flex items-center justify-between gap-2 ${
                 aiStatus.hasApiKey
                   ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
                   : 'bg-amber-50 border-amber-200 text-amber-900'
               }`}
             >
-              {aiStatus.hasApiKey ? (
-                <>
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>
-                    <strong>{t.aiKeyActiveBadge}</strong> ({aiStatus.maskedKey})
-                  </span>
-                </>
-              ) : (
-                <>
-                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                  <span>{t.aiKeyNoneBadge}</span>
-                </>
-              )}
+              <div className="flex items-center gap-2">
+                {aiStatus.hasApiKey ? (
+                  <>
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>
+                      <strong>{t.aiKeyActiveBadge}</strong> ({aiStatus.maskedKey} • {aiStatus.keyPoolSize} key
+                      {aiStatus.keyPoolSize > 1 ? 's' : ''})
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>{t.aiKeyNoneBadge}</span>
+                  </>
+                )}
+              </div>
+              <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-700">
+                Cache: {aiStatus.cacheEntriesCount ?? 0}
+              </span>
             </div>
 
             <form onSubmit={handleSaveAiSettings} className="space-y-3">
+              <div>
+                <label htmlFor="ai-provider" className="block text-xs font-semibold text-slate-700 mb-1">
+                  {t.aiProviderLabel}
+                </label>
+                <select
+                  id="ai-provider"
+                  value={providerInput}
+                  onChange={(e) => setProviderInput(e.target.value as AiProvider)}
+                  className="w-full px-3 py-1.5 text-xs font-medium border border-slate-300 rounded bg-white"
+                >
+                  <option value="gemini">Google Gemini Free-Tier Pool (Auto-Failover)</option>
+                  <option value="openai-compatible">OpenAI-Compatible Local/Free (Ollama / Groq)</option>
+                </select>
+              </div>
+
               <div>
                 <label htmlFor="gemini-model" className="block text-xs font-semibold text-slate-700 mb-1">
                   {t.aiModelLabel} (<code>@google/genai</code>)
@@ -530,7 +606,9 @@ export function App() {
                   onChange={(e) => setModelInput(e.target.value)}
                   className="w-full px-3 py-1.5 text-xs font-mono border border-slate-300 rounded bg-white"
                 >
-                  <option value="gemini-4-hydrogen">gemini-4-hydrogen (Recommended Fast Balanced)</option>
+                  <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (High-Quota Free — Recommended)</option>
+                  <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (High-Quota Free Backup)</option>
+                  <option value="gemini-4-hydrogen">gemini-4-hydrogen (Balanced Free Tier)</option>
                 </select>
               </div>
 
@@ -539,7 +617,7 @@ export function App() {
                   <label htmlFor="gemini-key" className="block text-xs font-semibold text-slate-700">
                     {t.aiKeyLabel}
                   </label>
-                  {aiStatus.hasApiKey && (
+                  {aiStatus.keyPoolSize > 0 && (
                     <button
                       type="button"
                       onClick={() => {
@@ -555,30 +633,60 @@ export function App() {
                   )}
                 </div>
 
-                {aiStatus.hasApiKey && !changingKey ? (
+                {aiStatus.keyPoolSize > 0 && !changingKey ? (
                   <input
                     id="gemini-key"
                     type="text"
                     readOnly
-                    value={`•••••••••••••••••••• (${aiStatus.maskedKey})`}
+                    value={`•••••••••••••••• (${aiStatus.maskedKey} • ${aiStatus.keyPoolSize} key pool)`}
                     className="w-full px-3 py-1.5 text-xs font-mono border border-emerald-300 bg-emerald-50/40 text-slate-700 rounded select-none"
                   />
                 ) : (
-                  <input
+                  <textarea
                     id="gemini-key"
-                    type="password"
+                    rows={2}
                     autoComplete="off"
                     value={apiKeyInput}
                     onChange={(e) => {
                       setApiKeyInput(e.target.value);
                       if (settingsError) setSettingsError(null);
                     }}
-                    placeholder="AIzaSy..."
+                    placeholder="key_1, key_2, key_3 (paste 1 key or multiple free keys separated by commas)"
                     className="w-full px-3 py-1.5 text-xs font-mono border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
                 )}
 
                 <p className="text-[11px] text-slate-500 mt-1">{t.aiKeyHint}</p>
+              </div>
+
+              {/* Optional OpenAI-Compatible Zero-Cost Local/Free Fallback (Ollama / Groq) */}
+              <div className="border border-slate-200 rounded-md p-3 bg-slate-50 space-y-2">
+                <div className="text-xs font-semibold text-slate-800">{t.aiOpenAiSection}</div>
+                <div className="grid grid-cols-1 gap-2">
+                  <input
+                    type="text"
+                    value={openAiBaseUrlInput}
+                    onChange={(e) => setOpenAiBaseUrlInput(e.target.value)}
+                    placeholder="Base URL (e.g. http://localhost:11434/v1 or https://api.groq.com/openai/v1)"
+                    className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded bg-white"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={openAiModelInput}
+                      onChange={(e) => setOpenAiModelInput(e.target.value)}
+                      placeholder="Model (e.g. qwen2.5-coder:7b)"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded bg-white"
+                    />
+                    <input
+                      type="password"
+                      value={openAiKeyInput}
+                      onChange={(e) => setOpenAiKeyInput(e.target.value)}
+                      placeholder={aiStatus.hasOpenAiKey ? '•••••• (saved)' : 'API Key (blank for Ollama)'}
+                      className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded bg-white"
+                    />
+                  </div>
+                </div>
               </div>
 
               {settingsError && (
@@ -590,18 +698,28 @@ export function App() {
                 </div>
               )}
 
-              <div className="flex items-center justify-between pt-2">
-                {aiStatus.hasApiKey ? (
-                  <button
-                    type="button"
-                    onClick={handleClearAiKey}
-                    className="text-xs text-rose-600 hover:underline font-medium cursor-pointer"
-                  >
-                    {t.aiClearKeyBtn}
-                  </button>
-                ) : (
-                  <span />
-                )}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <div className="flex items-center gap-3">
+                  {aiStatus.keyPoolSize > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleClearAiKey}
+                      className="text-xs text-rose-600 hover:underline font-medium cursor-pointer"
+                    >
+                      {t.aiClearKeyBtn}
+                    </button>
+                  )}
+                  {(aiStatus.cacheEntriesCount ?? 0) > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleClearAiCache}
+                      className="text-xs text-slate-600 hover:text-slate-900 hover:underline font-medium flex items-center gap-1 cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      {t.aiClearCacheBtn}
+                    </button>
+                  )}
+                </div>
 
                 <div className="flex gap-2">
                   <button

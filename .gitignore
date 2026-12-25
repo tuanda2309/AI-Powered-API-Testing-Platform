@@ -14,6 +14,21 @@ coverage/
 .vite/
 .codex-slide-build/
 
+# Playwright runtime artifacts and generated suites
+playwright-report/
+test-results/
+playwright-suite/.tmp-runs/
+playwright-suite/specs/
+data/playwright-reports/
+server/data/*.sqlite
+server/data/*.sqlite-shm
+server/data/*.sqlite-wal
+
+# Generated reports and local course documents
+/reports/
+/docs/*.docx
+*.pptx
+
 # Local database files
 *.sqlite
 *.sqlite-*

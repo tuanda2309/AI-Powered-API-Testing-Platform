@@ -254,6 +254,12 @@ describe('ST-01: OpenAPI 3.1 Parser & Structural Candidate Graph', () => {
     assert.equal(resolved, 'https://minishop.ivshcm.com/openapi.json');
   });
 
+  it('detects extensionless schema URLs inside drf-spectacular Swagger UI (e.g. /v4/schema/)', () => {
+    const html = `<script>const ui = SwaggerUIBundle({\n  url: "/v4/schema/",\n  dom_id: "#swagger-ui",\n});</script>`;
+    const resolved = resolveSwaggerSpecUrlFromHtml(html, 'https://api.spaceflightnewsapi.net/v4/docs/');
+    assert.equal(resolved, 'https://api.spaceflightnewsapi.net/v4/schema/');
+  });
+
   it('derives baseUrl from sourceUrl when servers field is absent and parses OpenAPI 3.1 rules', () => {
     const spec = parseOpenApiSpec(JSON.stringify(MINI_SHOP_FIXTURE), {
       sourceUrl: 'https://minishop.ivshcm.com/openapi.json',
@@ -529,5 +535,64 @@ describe('ST-01: OpenAPI 3.1 Parser & Structural Candidate Graph', () => {
     assert.equal(getAuthorsByBook.candidateLinks[0].paramName, 'idBook');
     assert.equal(getAuthorsByBook.candidateLinks[0].sourceOperationId, 'getBooks');
     assert.equal(getAuthorsByBook.candidateLinks[0].responseJsonPath, '$[0].id');
+  });
+
+  it('parses swagger-ui-express quoted "url", Swagger 2.0 formData, nested $.data.id, allOf, and security headers', () => {
+    const initJs = `var options = { "customOptions": { "url": "https://practice.expandtesting.com/notes/api/swagger.json" }, "swaggerUrl": {} };`;
+    const resolved = resolveSwaggerSpecUrlFromHtml(initJs, 'https://practice.expandtesting.com/notes/api/api-docs/');
+    assert.equal(resolved, 'https://practice.expandtesting.com/notes/api/swagger.json');
+
+    const notesSwagger2 = {
+      swagger: '2.0',
+      info: { title: 'Notes API', version: '1.0.0' },
+      host: 'practice.expandtesting.com',
+      basePath: '/notes/api',
+      schemes: ['https'],
+      securityDefinitions: {
+        xAuthToken: { type: 'apiKey', name: 'x-auth-token', in: 'header' },
+      },
+      responses: {
+        SuccessOneNote: {
+          description: 'OK',
+          schema: {
+            type: 'object',
+            properties: {
+              success: { type: 'boolean' },
+              data: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string' } } },
+            },
+          },
+        },
+      },
+      paths: {
+        '/notes': {
+          post: {
+            security: [{ xAuthToken: [] }],
+            parameters: [
+              { name: 'title', in: 'formData', required: true, type: 'string' },
+              { name: 'category', in: 'formData', required: true, type: 'string', enum: ['Home', 'Work'] },
+            ],
+            responses: { '200': { $ref: '#/responses/SuccessOneNote' } },
+          },
+        },
+        '/notes/{id}': {
+          get: {
+            security: [{ xAuthToken: [] }],
+            parameters: [{ name: 'id', in: 'path', required: true, type: 'string' }],
+            responses: { '200': { $ref: '#/responses/SuccessOneNote' } },
+          },
+        },
+      },
+    };
+
+    const parsed = parseOpenApiSpec(notesSwagger2);
+    const postNotes = parsed.operations.find((o) => o.path === '/notes')!;
+    assert.equal(postNotes.requestContentType, 'application/x-www-form-urlencoded');
+    assert.equal(postNotes.bodyFields.length, 2);
+    assert.deepEqual(postNotes.authHeader, { headerName: 'x-auth-token', valueTemplate: '{{authToken}}' });
+
+    const getNote = parsed.operations.find((o) => o.path === '/notes/{id}')!;
+    assert.equal(getNote.candidateLinks.length, 1);
+    assert.equal(getNote.candidateLinks[0].sourceOperationId, postNotes.operationId);
+    assert.equal(getNote.candidateLinks[0].responseJsonPath, '$.data.id');
   });
 });

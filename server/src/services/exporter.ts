@@ -1,6 +1,8 @@
-import { buildThreeSheetXlsx } from './xlsxBuilder.ts';
+import { displaySpecVersion } from '../../../shared/specVersion.ts';
+import { buildThreeSheetXlsx, formatLocalDateTime } from './xlsxBuilder.ts';
 import type {
   SpecRecord,
+  TestCase,
   TestResultRecord,
   TestRunRecord,
 } from '../../../shared/types.ts';
@@ -10,8 +12,9 @@ export function exportExcelReport(
   run: TestRunRecord,
   results: TestResultRecord[],
   lang: 'en' | 'vi' = 'en',
+  testCases: TestCase[] = [],
 ): Buffer {
-  return buildThreeSheetXlsx(spec, run, results, lang);
+  return buildThreeSheetXlsx(spec, run, results, lang, testCases);
 }
 
 function esc(val: unknown): string {
@@ -109,7 +112,7 @@ export function exportStandaloneHtmlReport(
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>API Testing Evidence Report — ${esc(spec.title)} (${esc(spec.versionLabel)})</title>
+  <title>API Testing Evidence Report — ${esc(spec.title)} (${esc(displaySpecVersion(spec))})</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding: 28px; font-size: 13.5px; }
     .wrap { max-width: 1180px; margin: 0 auto; }
@@ -142,10 +145,10 @@ export function exportStandaloneHtmlReport(
       <div>
         <h1>AI-Powered API Testing Platform — Live Execution Evidence</h1>
         <div style="color:#cbd5e1;font-size:13px;">
-          Spec: <strong>${esc(spec.title)} (${esc(spec.versionLabel)})</strong> &bull;
+          Spec: <strong>${esc(spec.title)} (${esc(displaySpecVersion(spec))})</strong> &bull;
           Target Backend: <strong>${esc(run.targetBaseUrl)}</strong> &bull;
           Run ID: <code>${esc(run.id)}</code> &bull;
-          Executed: ${esc(run.finishedAt)}
+          Executed: ${esc(formatLocalDateTime(run.finishedAt))}
         </div>
       </div>
     </div>
@@ -198,10 +201,10 @@ export function exportCsvReport(
   // Block 1: Executive Summary
   lines.push(row([isVi ? '=== 1. TỔNG QUAN BÁO CÁO KIỂM THỬ API ===' : '=== 1. API TEST EXECUTION SUMMARY ===']));
   lines.push(row([isVi ? 'Chỉ số' : 'Metric', isVi ? 'Giá trị' : 'Value']));
-  lines.push(row([isVi ? 'Tài liệu API (Spec)' : 'OpenAPI Specification', `${spec.title} (${spec.versionLabel})`]));
+  lines.push(row([isVi ? 'Tài liệu API (Spec)' : 'OpenAPI Specification', `${spec.title} (${displaySpecVersion(spec)})`]));
   lines.push(row([isVi ? 'Máy chủ kiểm thử (Target URL)' : 'Target Backend URL', run.targetBaseUrl]));
   lines.push(row([isVi ? 'Mã lượt chạy (Run ID)' : 'Run ID', run.id]));
-  lines.push(row([isVi ? 'Thời điểm hoàn tất' : 'Executed At', run.finishedAt]));
+  lines.push(row([isVi ? 'Thời điểm hoàn tất' : 'Executed At', formatLocalDateTime(run.finishedAt)]));
   lines.push(row([isVi ? 'Tổng số bài test' : 'Total Tests Executed', run.total]));
   lines.push(row([isVi ? 'Đạt (PASS)' : 'Passed (PASS)', `${run.passed} (${cov.passRatePct}%)`]));
   lines.push(row([isVi ? 'Thất bại do API (FAIL)' : 'Failed - API Defect (FAIL)', run.failed]));
@@ -338,11 +341,11 @@ export function exportMarkdownReport(
 ): string {
   const cov = run.coverage;
   const lines = [
-    `# Live Execution Evidence Report — ${spec.title} (${spec.versionLabel})`,
+    `# Live Execution Evidence Report — ${spec.title} (${displaySpecVersion(spec)})`,
     ``,
     `- **Run ID:** \`${run.id}\``,
     `- **Target Backend:** \`${run.targetBaseUrl}\``,
-    `- **Executed At:** \`${run.finishedAt}\``,
+    `- **Executed At:** \`${formatLocalDateTime(run.finishedAt)}\``,
     `- **Summary:** **${run.passed}/${run.total} PASS** (${cov.passRatePct}%), **${run.failed} FAIL**, **${run.setupErrors} SETUP_ERROR**`,
     `- **Executable Test Rate:** **${cov.executableTestRatePct}%**`,
     `- **API Operation Coverage:** **${cov.testedOperationsCount}/${cov.totalOperationsInSpec} (${cov.operationCoveragePct}%)**`,

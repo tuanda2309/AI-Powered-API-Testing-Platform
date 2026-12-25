@@ -8,6 +8,10 @@ import {
   Save,
   Play,
   Layers,
+  ShieldCheck,
+  Lock,
+  Copy,
+  AlertTriangle,
 } from 'lucide-react';
 import { api, type CleanSpec } from '../api';
 import { dict, type Lang } from '../i18n';
@@ -28,14 +32,15 @@ const CAT_BADGES: Record<TestCategory, string> = {
   SECURITY: 'bg-orange-100 text-orange-900 border-orange-300',
 };
 
-const SECURITY_TESTS_ENABLED = import.meta.env.VITE_DISABLE_SECURITY_TESTS !== 'true';
-const VISIBLE_CATEGORIES: Array<'ALL' | TestCategory> = SECURITY_TESTS_ENABLED
-  ? ['ALL', 'POSITIVE', 'NEGATIVE', 'BOUNDARY', 'STATEFUL', 'SECURITY']
-  : ['ALL', 'POSITIVE', 'NEGATIVE', 'BOUNDARY', 'STATEFUL'];
+const TEST_CATEGORY_FILTERS: Array<'ALL' | TestCategory> =
+  import.meta.env.VITE_DISABLE_SECURITY_TESTS === 'true'
+    ? ['ALL', 'POSITIVE', 'NEGATIVE', 'BOUNDARY', 'STATEFUL']
+    : ['ALL', 'POSITIVE', 'NEGATIVE', 'BOUNDARY', 'STATEFUL', 'SECURITY'];
 
 const ASSERTION_TYPES: AssertionType[] = [
   'STATUS_CODE',
   'STATUS_IN',
+  'JSON_SCHEMA',
   'JSON_PATH_EXISTS',
   'JSON_PATH_EQUALS',
   'JSON_PATH_NOT_EMPTY',
@@ -44,6 +49,14 @@ const ASSERTION_TYPES: AssertionType[] = [
   'JSON_PATH_GTE',
   'RESPONSE_TIME_MS_LT',
 ];
+
+const LIFECYCLE_BADGES: Record<string, string> = {
+  VALIDATED: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  APPROVED: 'bg-indigo-100 text-indigo-800 border-indigo-300',
+  NEEDS_UPDATE: 'bg-amber-100 text-amber-900 border-amber-300',
+  DRAFT: 'bg-rose-50 text-rose-700 border-rose-200',
+  DEPRECATED: 'bg-slate-200 text-slate-600 border-slate-300',
+};
 
 interface Props {
   lang: Lang;
@@ -75,7 +88,11 @@ export function TestCaseStudio({
   const [error, setError] = useState<string | null>(null);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [editorMode, setEditorMode] = useState<'FORM' | 'JSON'>('FORM');
+  const [editorMode, setEditorMode] = useState<'FORM' | 'JSON' | 'PLAYWRIGHT'>('FORM');
+  const [playwrightCode, setPlaywrightCode] = useState('');
+  const [playwrightFileName, setPlaywrightFileName] = useState('');
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [validating, setValidating] = useState(false);
 
   // Form editor state
   const [title, setTitle] = useState('');
@@ -117,8 +134,24 @@ export function TestCaseStudio({
       );
       setAssertions(selectedTest.assertions);
       setRawJsonStr(JSON.stringify(selectedTest, null, 2));
+      setCopiedCode(false);
     }
   }, [selectedTest?.id, selectedTest?.updatedAt]);
+
+  useEffect(() => {
+    if (editorMode === 'PLAYWRIGHT' && selectedTest) {
+      setPlaywrightCode('// Compiling Playwright API spec...');
+      api
+        .getPlaywrightCode(selectedTest.id)
+        .then((res) => {
+          setPlaywrightCode(res.code);
+          setPlaywrightFileName(res.fileName);
+        })
+        .catch((err) => {
+          setPlaywrightCode(`// Failed to compile Playwright code: ${err instanceof Error ? err.message : String(err)}`);
+        });
+    }
+  }, [editorMode, selectedTest?.id, selectedTest?.updatedAt]);
 
   if (!activeSpec) {
     return (
@@ -153,6 +186,45 @@ export function TestCaseStudio({
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setGenerating(false);
+    }
+  };
+
+  const handleValidateSuite = async () => {
+    setValidating(true);
+    setError(null);
+    setBanner(null);
+    try {
+      const res = await api.validateTests(activeSpec.id, true);
+      onTestsChanged(res.testCases);
+      setBanner(
+        `Stage 2 Ajv & DAG Validation complete: ${res.summary.validCount}/${res.summary.total} VALIDATED (${res.summary.invalidCount} invalid, ${res.summary.warningCount} warning).`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setValidating(false);
+    }
+  };
+
+  const handleApproveSuite = async () => {
+    setError(null);
+    setBanner(null);
+    try {
+      const res = await api.approveTests(activeSpec.id);
+      onTestsChanged(res.testCases);
+      setBanner(`Approved & locked ${res.approvedCount} validated test cases (protected from AI regeneration drift).`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleCopyPlaywrightCode = async () => {
+    try {
+      await navigator.clipboard.writeText(playwrightCode);
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 1800);
+    } catch {
+      // Clipboard API unavailable
     }
   };
 
@@ -327,6 +399,26 @@ export function TestCaseStudio({
 
             <button
               type="button"
+              disabled={validating || testCases.length === 0}
+              onClick={handleValidateSuite}
+              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold rounded-md flex items-center gap-1 cursor-pointer"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              {t.validateSuiteBtn}
+            </button>
+
+            <button
+              type="button"
+              disabled={testCases.length === 0}
+              onClick={handleApproveSuite}
+              className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold rounded-md flex items-center gap-1 cursor-pointer"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              {t.approveSuiteBtn}
+            </button>
+
+            <button
+              type="button"
               onClick={handleCreateManual}
               className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-medium rounded-md flex items-center gap-1 cursor-pointer"
             >
@@ -335,8 +427,15 @@ export function TestCaseStudio({
             </button>
           </div>
 
-          {/* Git Collaboration Export / Import */}
-          <div className="flex items-center gap-2">
+          {/* Git Collaboration & Playwright Project Export */}
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={`/api/specs/${activeSpec.id}/playwright/export`}
+              className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-md flex items-center gap-1.5"
+            >
+              <Download className="w-3.5 h-3.5" />
+              {t.exportPlaywrightZip}
+            </a>
             <a
               href={`/api/specs/${activeSpec.id}/tests/export`}
               className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium rounded-md flex items-center gap-1.5"
@@ -355,10 +454,6 @@ export function TestCaseStudio({
               />
             </label>
           </div>
-        </div>
-
-        <div className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded px-2.5 py-1.5">
-          {genMode === 'SCHEMA_ONLY' ? t.modeHintSchema : t.modeHintAi}
         </div>
 
         {banner && (
@@ -410,7 +505,7 @@ export function TestCaseStudio({
               />
 
               <div className="flex flex-wrap gap-1">
-                {VISIBLE_CATEGORIES.map((cat) => (
+                {TEST_CATEGORY_FILTERS.map((cat) => (
                   <button
                     key={cat}
                     type="button"
@@ -451,11 +546,22 @@ export function TestCaseStudio({
                     >
                       <div className="flex items-center justify-between gap-1.5">
                         <code className="text-[11px] font-bold text-blue-800">{tc.stableId}</code>
-                        <span
-                          className={`px-1.5 py-0.5 text-[10px] font-bold rounded border ${CAT_BADGES[tc.category]}`}
-                        >
-                          {tc.category}
-                        </span>
+                        <div className="flex items-center gap-1">
+                          <span
+                            className={`px-1.5 py-0.5 text-[9px] font-bold rounded border ${
+                              LIFECYCLE_BADGES[tc.lifecycleStatus || 'VALIDATED'] || LIFECYCLE_BADGES.VALIDATED
+                            }`}
+                          >
+                            {tc.validation && !tc.validation.valid
+                              ? 'INVALID'
+                              : tc.lifecycleStatus || 'VALIDATED'}
+                          </span>
+                          <span
+                            className={`px-1.5 py-0.5 text-[10px] font-bold rounded border ${CAT_BADGES[tc.category]}`}
+                          >
+                            {tc.category}
+                          </span>
+                        </div>
                       </div>
                       <div className="text-xs font-medium text-slate-900 mt-0.5 truncate">
                         {tc.title}
@@ -481,7 +587,7 @@ export function TestCaseStudio({
                         {selectedTest.stableId}
                       </code>
                       <span className="text-xs font-mono text-slate-500">
-                        Source: {selectedTest.source} • Variant: {selectedTest.variant}
+                        Source: {selectedTest.source} • Variant: {selectedTest.variant === 'V2_ADJUSTED' ? t.adaptedTest : t.originalTest}
                       </span>
                     </div>
                   </div>
@@ -506,6 +612,15 @@ export function TestCaseStudio({
                       >
                         {t.rawJsonEditor}
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditorMode('PLAYWRIGHT')}
+                        className={`px-2.5 py-1 rounded cursor-pointer ${
+                          editorMode === 'PLAYWRIGHT' ? 'bg-slate-900 text-white font-medium' : 'text-slate-600'
+                        }`}
+                      >
+                        {t.playwrightCodeTab}
+                      </button>
                     </div>
 
                     <button
@@ -528,7 +643,47 @@ export function TestCaseStudio({
                   </div>
                 </div>
 
-                {editorMode === 'JSON' ? (
+                {/* Stage 2 Validation Report Banner */}
+                {selectedTest.validation && selectedTest.validation.issues.length > 0 && (
+                  <div
+                    className={`rounded-md border px-3 py-2 text-xs space-y-1 ${
+                      selectedTest.validation.valid
+                        ? 'bg-amber-50 border-amber-200 text-amber-900'
+                        : 'bg-rose-50 border-rose-200 text-rose-900'
+                    }`}
+                  >
+                    <div className="font-semibold flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      <span>Stage 2 Contract Gate ({selectedTest.validation.status})</span>
+                    </div>
+                    <ul className="list-disc list-inside space-y-0.5 text-[11px]">
+                      {selectedTest.validation.issues.map((iss, i) => (
+                        <li key={i}>
+                          <code>[{iss.code}]</code> {iss.message}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {editorMode === 'PLAYWRIGHT' ? (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between text-xs">
+                      <code className="text-slate-600 font-mono">{playwrightFileName || `${selectedTest.operationId}.api.spec.ts`}</code>
+                      <button
+                        type="button"
+                        onClick={handleCopyPlaywrightCode}
+                        className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium rounded flex items-center gap-1 cursor-pointer"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                        {copiedCode ? t.copiedCodeBtn : t.copyCodeBtn}
+                      </button>
+                    </div>
+                    <pre className="w-full p-3.5 text-[11px] font-mono bg-slate-950 text-emerald-200 rounded-md overflow-x-auto max-h-[540px] leading-relaxed">
+                      {playwrightCode}
+                    </pre>
+                  </div>
+                ) : editorMode === 'JSON' ? (
                   <div className="space-y-3">
                     <textarea
                       rows={22}
@@ -573,7 +728,9 @@ export function TestCaseStudio({
                           <option value="NEGATIVE">NEGATIVE</option>
                           <option value="BOUNDARY">BOUNDARY</option>
                           <option value="STATEFUL">STATEFUL</option>
-                          {SECURITY_TESTS_ENABLED && <option value="SECURITY">SECURITY</option>}
+                          {import.meta.env.VITE_DISABLE_SECURITY_TESTS !== 'true' && (
+                            <option value="SECURITY">SECURITY</option>
+                          )}
                         </select>
                       </div>
                     </div>

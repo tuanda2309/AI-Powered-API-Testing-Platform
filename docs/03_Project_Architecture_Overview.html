@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI-Powered API Testing Platform — Báo Cáo Kiến Trúc & Kế Hoạch Nhóm</title>
+  <title>Kiến trúc API TestBench</title>
   <style>
     :root {
       --bg: #f8fafc;
@@ -17,8 +17,8 @@
       --emerald-soft: #ecfdf5;
       --amber: #b45309;
       --amber-soft: #fffbeb;
-      --purple: #6d28d9;
-      --purple-soft: #f5f3ff;
+      --indigo: #4338ca;
+      --indigo-soft: #eef2ff;
     }
     * { box-sizing: border-box; }
     body {
@@ -29,219 +29,70 @@
       line-height: 1.55;
       font-size: 14px;
     }
-    .container {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 28px 24px 56px;
-    }
+    .container { max-width: 1140px; margin: 0 auto; padding: 28px 24px 56px; }
     .topbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 16px;
-      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
-      color: #ffffff;
-      padding: 28px 32px;
-      border-radius: 16px;
-      margin-bottom: 24px;
-      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #312e81 100%);
+      color: #ffffff; padding: 28px 32px; border-radius: 16px; margin-bottom: 24px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
     }
-    .badge-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
     .pill {
-      display: inline-block;
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      background: rgba(255, 255, 255, 0.16);
-      color: #e0f2fe;
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+      background: rgba(255, 255, 255, 0.16); color: #e0f2fe;
     }
-    .topbar h1 {
-      margin: 0 0 6px;
-      font-size: 24px;
-      line-height: 1.25;
-    }
-    .topbar p {
-      margin: 0;
-      color: #cbd5e1;
-      font-size: 14px;
-    }
+    .topbar h1 { margin: 0 0 6px; font-size: 24px; line-height: 1.25; }
+    .topbar p { margin: 0; color: #cbd5e1; font-size: 14px; }
     .btn-print {
-      background: #ffffff;
-      color: #0f172a;
-      border: none;
-      padding: 10px 16px;
-      border-radius: 10px;
-      font-weight: 700;
-      font-size: 13px;
-      cursor: pointer;
-      white-space: nowrap;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+      background: #ffffff; color: #0f172a; border: none; padding: 10px 16px;
+      border-radius: 10px; font-weight: 700; font-size: 13px; cursor: pointer; white-space: nowrap;
     }
-    .btn-print:hover { background: #f1f5f9; }
     .section {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 22px 24px;
-      margin-bottom: 20px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 22px 24px; margin-bottom: 20px;
     }
     .section h2 {
-      margin: 0 0 14px;
-      font-size: 18px;
-      color: #0f172a;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      border-bottom: 2px solid #f1f5f9;
-      padding-bottom: 10px;
+      margin: 0 0 14px; font-size: 18px; color: #0f172a; display: flex; align-items: center; gap: 8px;
+      border-bottom: 2px solid #f1f5f9; padding-bottom: 10px;
     }
     .num {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 26px;
-      height: 26px;
-      border-radius: 7px;
-      background: var(--primary);
-      color: #fff;
-      font-size: 13px;
-      font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px;
+      border-radius: 7px; background: var(--primary); color: #fff; font-size: 13px; font-weight: 700;
     }
-    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
     .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-    @media (max-width: 820px) {
-      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    @media (max-width: 840px) {
+      .grid-3, .grid-4 { grid-template-columns: 1fr; }
       .topbar { flex-direction: column; }
     }
-    .tier {
-      border: 1.5px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 12px;
-    }
-    .tier-1 { background: var(--primary-soft); border-color: #bfdbfe; }
-    .tier-2 { background: #f8fafc; border-color: #cbd5e1; }
-    .tier-title {
-      font-weight: 800;
-      font-size: 13px;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      margin-bottom: 10px;
-      color: #1e3a8a;
-    }
-    .box-card {
-      background: #ffffff;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-    }
-    .box-card h4 { margin: 0 0 4px; font-size: 13.5px; color: #0f172a; }
+    .stage-card { border-radius: 12px; padding: 15px; border: 1.5px solid var(--border); }
+    .s1 { background: var(--primary-soft); border-color: #93c5fd; }
+    .s2 { background: var(--emerald-soft); border-color: #6ee7b7; }
+    .s3 { background: var(--indigo-soft); border-color: #a5b4fc; }
+    .s4 { background: var(--amber-soft); border-color: #fcd34d; }
+    .stage-tag { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px; }
+    .s1 .stage-tag { color: var(--primary); }
+    .s2 .stage-tag { color: var(--emerald); }
+    .s3 .stage-tag { color: var(--indigo); }
+    .s4 .stage-tag { color: var(--amber); }
+    .stage-card h4 { margin: 0 0 6px; font-size: 14px; }
+    .stage-card p { margin: 0; font-size: 12.5px; color: #334155; }
+    .box-card { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 13px; }
+    .box-card h4 { margin: 0 0 5px; font-size: 13.5px; }
     .box-card p { margin: 0; font-size: 12.5px; color: var(--muted); }
-    .arrow-down {
-      text-align: center;
-      font-weight: 700;
-      font-size: 12.5px;
-      color: var(--primary);
-      margin: 4px 0 8px;
-    }
-    .chain {
-      display: grid;
-      grid-template-columns: repeat(6, 1fr);
-      gap: 10px;
-    }
-    @media (max-width: 960px) {
-      .chain { grid-template-columns: repeat(2, 1fr); }
-    }
-    .step-card {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 11px;
-      background: #f8fafc;
-      position: relative;
-    }
-    .step-card.main {
-      background: var(--emerald-soft);
-      border-color: #6ee7b7;
-    }
-    .step-card.clean {
-      background: var(--amber-soft);
-      border-color: #fcd34d;
-    }
-    .step-tag {
-      font-size: 10.5px;
-      font-weight: 800;
-      text-transform: uppercase;
-      color: var(--primary);
-      margin-bottom: 4px;
-    }
-    .step-card.main .step-tag { color: var(--emerald); }
-    .step-card.clean .step-tag { color: var(--amber); }
-    code {
-      background: #f1f5f9;
-      padding: 1px 5px;
-      border-radius: 4px;
-      font-family: Consolas, Monaco, monospace;
-      font-size: 12px;
-      color: #0f172a;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
-    th, td {
-      border: 1px solid var(--border);
-      padding: 9px 11px;
-      text-align: left;
-      vertical-align: top;
-    }
-    th {
-      background: #f1f5f9;
-      font-weight: 700;
-      color: #0f172a;
-    }
-    .method {
-      display: inline-block;
-      padding: 2px 7px;
-      border-radius: 5px;
-      font-weight: 800;
-      font-size: 11px;
-      font-family: Consolas, monospace;
-    }
-    .m-get { background: #dbeafe; color: #1d4ed8; }
-    .m-post { background: #d1fae5; color: #047857; }
-    .m-put { background: #fef3c7; color: #b45309; }
-    .qg-badge {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 6px;
-      font-weight: 700;
-      font-size: 11.5px;
-    }
-    .qg-now { background: var(--emerald-soft); color: var(--emerald); border: 1px solid #a7f3d0; }
-    .qg-next { background: var(--purple-soft); color: var(--purple); border: 1px solid #ddd6fe; }
+    code { background: #f1f5f9; padding: 1px 5px; border-radius: 4px; font-family: Consolas, monospace; font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border: 1px solid var(--border); padding: 9px 11px; text-align: left; vertical-align: top; }
+    th { background: #f1f5f9; font-weight: 700; }
     .callout {
-      background: var(--primary-soft);
-      border-left: 4px solid var(--primary);
-      padding: 12px 16px;
-      border-radius: 8px;
-      font-size: 13px;
-      margin-top: 12px;
+      background: var(--primary-soft); border-left: 4px solid var(--primary);
+      padding: 12px 16px; border-radius: 8px; font-size: 13px; margin-top: 14px;
     }
     @media print {
       body { background: #fff; font-size: 12px; }
-      .container { max-width: 100%; padding: 0; }
       .btn-print { display: none; }
-      .section { break-inside: avoid; box-shadow: none; margin-bottom: 14px; }
+      .section { break-inside: avoid; }
       .topbar { background: #1e3a8a !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
   </style>
@@ -250,267 +101,70 @@
   <div class="container">
     <header class="topbar">
       <div>
-        <div class="badge-row">
-          <span class="pill">Tech Stack &amp; Architecture Proposal</span>
-          <span class="pill">Part 01: W1–W4 (QG1 &amp; QG2)</span>
-          <span class="pill">Part 02 Ready (W5–W8)</span>
-        </div>
-        <h1>AI-Powered API Testing Platform</h1>
-        <p>Hệ thống kiểm thử mục tiêu: <strong>Mini Shop API Lab V1</strong> (https://minishop.ivshcm.com/docs) &bull; Nhóm 6 thành viên</p>
+        <h1>Kiến trúc API TestBench</h1>
+        <p>Ứng dụng web để sinh kiểm thử API, lưu bằng chứng Playwright và xác minh hồi quy khi hợp đồng thay đổi.</p>
       </div>
-      <button class="btn-print" onclick="window.print()">In / Lưu thành PDF</button>
+      <button class="btn-print" onclick="window.print()">In / Lưu PDF</button>
     </header>
 
     <section class="section">
-      <h2><span class="num">1</span> Đề Xuất Công Nghệ &amp; Kiến Trúc 3 Lớp (3-Tier Monorepo)</h2>
-      <div class="tier tier-1">
-        <div class="tier-title">Lớp 1 — Web Frontend UI (React 19 + TypeScript + Vite + Tailwind CSS | Port 5173)</div>
-        <div class="grid-4">
-          <div class="box-card">
-            <h4>1. API Explorer &amp; Recipes</h4>
-            <p>Nhập Swagger OpenAPI 3.1, giải <code>$ref</code>, xem 10 endpoints, chỉnh sửa &amp; bấm <code>Verify Setup Chain</code> cho Prerequisite Recipes.</p>
-          </div>
-          <div class="box-card">
-            <h4>2. AI Test Case Studio</h4>
-            <p>Sinh test Hybrid (<code>gemini-4-hydrogen</code> + Schema) phủ POS / NEG / BND (+ STF / SEC), khóa <code>stableId</code>, tùy chọn giữ bài AI ổn định, Form + JSON Editor.</p>
-          </div>
-          <div class="box-card">
-            <h4>3. Execution Dashboard</h4>
-            <p>Chạy lẻ / Full Suite song ngữ EN/VI, hiển thị Step Trace, Request/Response thật, Coverage (10/10), Lock Baseline &amp; xuất Excel 3 Sheet.</p>
-          </div>
-          <div class="box-card">
-            <h4>4. Change &amp; Regression</h4>
-            <p>Quản lý mốc <code>V1 Baseline</code> ở Part 01; cổng chờ nạp Swagger V2, khóa dự báo W6 &amp; chạy hồi quy V2 ở Part 02.</p>
-          </div>
+      <h2><span class="num">1</span> Luồng làm việc trong ứng dụng</h2>
+      <div class="grid-4">
+        <div class="stage-card s1">
+          <div class="stage-tag">Khám phá API và Bộ test</div>
+          <h4>Sinh test từ đặc tả</h4>
+          <p>Kết hợp Ma trận Schema-Rule xác định + <strong>AI Pool miễn phí</strong> (<code>gemini-3.5-flash-lite</code> &rarr; <code>3.1-flash-lite</code> &rarr; <code>4-hydrogen</code>, Multi-Key Rotation, Cache <code>SHA-256</code> 0-token &amp; Ollama/Groq).</p>
         </div>
-      </div>
-
-      <div class="arrow-down">&#8595; Giao tiếp REST API nội bộ (Loại bỏ lỗi chặn CORS trình duyệt &amp; Bảo vệ API Key ở tầng Server) &#8595;</div>
-
-      <div class="tier tier-2">
-        <div class="tier-title">Lớp 2 — Core Backend Engine (Node.js 24 + Express + TypeScript | Port 3001)</div>
-        <div class="grid-2">
-          <div class="box-card">
-            <h4>A. OpenAPI 3.1 Parser &amp; Candidate Graph (Lớp 1)</h4>
-            <p>Tự chuyển <code>/docs</code> &#8594; <code>/openapi.json</code>, trích xuất quy tắc schema, gợi ý nối khóa <code>*Id</code> kèm mô tả <code>description</code> &amp; tín hiệu trạng thái <code>409</code> (không hardcode API).</p>
-          </div>
-          <div class="box-card">
-            <h4>B. Recipe Synthesizer &amp; Hybrid Generator (Lớp 2)</h4>
-            <p>AI <code>gemini-4-hydrogen</code> + Schema Engine tổng hợp <code>Prerequisite Recipes</code> lưu dạng Data theo phiên bản V1/V2; lưu vết 3 vùng <code>target / setup / teardown</code>.</p>
-          </div>
-          <div class="box-card">
-            <h4>C. Dynamic Runner &amp; Setup Chain Probe (Lớp 3)</h4>
-            <p>Hỗ trợ chạy thử <code>Verify Setup Chain</code>, tự tạo dữ liệu theo Recipe, bắt biến động <code>{{customerId}}</code>, <code>{{cartId}}</code>, chấm Assertions &amp; tự gọi <code>cancelOrder</code>.</p>
-          </div>
-          <div class="box-card">
-            <h4>D. Verdict Classifier, Baseline &amp; Exporter</h4>
-            <p>Phân định rõ <code>PASS</code> / <code>FAIL</code> / <code>SETUP_ERROR</code> (và khung <code>INTENTIONAL_INCOMPATIBILITY</code> cho Part 02). Xuất <strong>Excel (.xlsx 3 Sheet)</strong>, <strong>HTML</strong>, <strong>JSON</strong>, <strong>CSV/MD</strong>.</p>
-          </div>
+        <div class="stage-card s2">
+          <div class="stage-tag">Bộ test</div>
+          <h4>Kiểm định dữ liệu và phụ thuộc</h4>
+          <p>Kiểm tra tĩnh trước khi chạy: khớp Method/Path, chặn AI bịa status code, kiểm chứng Request bằng <code>Ajv</code>, kiểm tra chuỗi biến <code>{{var}}</code> DAG, tự gắn <code>JSON_SCHEMA</code> và khóa vòng đời <code>APPROVED</code>.</p>
         </div>
-      </div>
-
-      <div class="arrow-down">&#8595; Kết nối Lưu trữ Nội bộ &amp; Hệ thống Đích &#8595;</div>
-
-      <div class="grid-3">
-        <div class="box-card" style="border-left: 4px solid #1d4ed8;">
-          <h4>Lớp 3A — Local SQLite (<code>node:sqlite</code>)</h4>
-          <p>Lưu gọn trong <code>data/platform.sqlite</code> gồm <strong>6 bảng</strong>: <code>specs</code>, <code>prerequisite_recipes</code>, <code>test_cases</code>, <code>test_runs</code>, <code>test_results</code>, <code>baselines</code>.</p>
+        <div class="stage-card s3">
+          <div class="stage-tag">Kết quả chạy</div>
+          <h4>Thực thi bằng Playwright</h4>
+          <p>Biên dịch sang <code>*.api.spec.ts</code> dùng Playwright <code>APIRequestContext</code>, <code>test.step</code>, <code>expect</code> và <code>Ajv</code>. Mở trực tiếp <strong>Playwright HTML Report</strong>, xuất <strong>Playwright (.zip)</strong> CI/CD &amp; <strong>Excel 3 Sheet</strong>.</p>
         </div>
-        <div class="box-card" style="border-left: 4px solid #6d28d9;">
-          <h4>Lớp 3B — Google Gemini API</h4>
-          <p>Model <code>gemini-4-hydrogen</code> qua SDK chính thức <code>@google/genai</code>. Cấu hình linh hoạt qua nút Settings trên Web hoặc file <code>.env</code>.</p>
-        </div>
-        <div class="box-card" style="border-left: 4px solid #047857;">
-          <h4>Lớp 3C — Target API Server</h4>
-          <p>Part 01: <code>https://minishop.ivshcm.com</code>.<br/>Part 02 (W7): Chỉ cần đổi Base URL sang Backend V2 cô lập của Mentor là chạy ngay.</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="section">
-      <h2><span class="num">2</span> Minh Họa Chuỗi Tự Cấp Dữ Liệu Động (Ví dụ Test API Đặt Hàng <code>POST /api/v1/orders</code>)</h2>
-      <div class="chain">
-        <div class="step-card">
-          <div class="step-tag">Setup 1</div>
-          <strong>Lấy Sản phẩm</strong><br/>
-          <code>GET /products</code><br/>
-          <span style="font-size:12px;color:#475569;">Trích xuất động:<br/><code>{{productId}}</code></span>
-        </div>
-        <div class="step-card">
-          <div class="step-tag">Setup 2</div>
-          <strong>Tạo Khách mới</strong><br/>
-          <code>POST /customers</code><br/>
-          <span style="font-size:12px;color:#475569;">Email mới theo run &#8594;<br/><code>{{customerId}}</code></span>
-        </div>
-        <div class="step-card">
-          <div class="step-tag">Setup 3</div>
-          <strong>Mở Giỏ hàng</strong><br/>
-          <code>POST /carts</code><br/>
-          <span style="font-size:12px;color:#475569;">Truyền customerId &#8594;<br/><code>{{cartId}}</code></span>
-        </div>
-        <div class="step-card">
-          <div class="step-tag">Setup 4</div>
-          <strong>Bỏ hàng vào Giỏ</strong><br/>
-          <code>PUT /carts/.../items</code><br/>
-          <span style="font-size:12px;color:#475569;">Đặt <code>quantity = 2</code> trên giỏ <code>OPEN</code></span>
-        </div>
-        <div class="step-card main">
-          <div class="step-tag">Target Test</div>
-          <strong>Đặt hàng &amp; Chấm</strong><br/>
-          <code>POST /orders</code><br/>
-          <span style="font-size:12px;color:#065f46;">Check <code>201</code>, <code>PLACED</code>, <code>totalAmount</code>, bắt <code>{{orderId}}</code></span>
-        </div>
-        <div class="step-card clean">
-          <div class="step-tag">Teardown</div>
-          <strong>Dọn dẹp tự động</strong><br/>
-          <code>POST /orders/.../cancel</code><br/>
-          <span style="font-size:12px;color:#92400e;">Hủy đơn test vừa tạo để giữ sạch môi trường</span>
+        <div class="stage-card s4">
+          <div class="stage-tag">Thay đổi &amp; hồi quy</div>
+          <h4>Phân tích và kiểm chứng hồi quy</h4>
+          <p>So sánh đặc tả đến từng trường, truy vết test chịu tác động trực tiếp hoặc qua bước chuẩn bị, dọn dẹp. Khóa dự báo, chạy bộ test gốc, xem và duyệt đề xuất cập nhật rồi chạy lại.</p>
         </div>
       </div>
       <div class="callout">
-        <strong>2 Cải tiến Kiến trúc Chống Bẫy Hồi Quy V2:</strong><br/>
-        1. <strong>Version-Specific Prerequisite Recipes (3 Lớp):</strong> Chuỗi bước Setup 1–4 được lưu dưới dạng công thức dữ liệu theo từng phiên bản (<code>V1</code> / <code>V2</code>) có nút chạy thử <code>Verify Setup Chain</code> trên UI (không phụ thuộc DAG thuần schema dễ sót bước <code>setCartItem</code>, cũng không hardcode tên API vào code). Sang Tuần 7 chỉ cần sửa công thức V2 ở 1 nơi là mở khóa toàn bộ test phía sau.<br/>
-        2. <strong>3-Zone <code>dependencyFootprint</code>:</strong> Truy vết đầy đủ cả trường của <code>Target Request</code> lẫn <code>Setup / Teardown Steps</code> &#8594; Tách bạch rõ <strong>Direct Contract Impact</strong> và <strong>Transitive Setup Impact</strong>, bảo vệ tối đa cả <em>Impact Precision</em> lẫn <em>Impact Recall</em> ở Tuần 6.
+        <strong>Đối chiếu hồi quy.</strong> Ba lượt dùng chung mã test gồm mốc tham chiếu, bộ test gốc chạy trên máy chủ mới và bộ test sau cập nhật. Precision, Recall và F1 dựa trên các ca đủ bằng chứng.
+      </div>
+      <p><strong>Báo cáo Excel.</strong> Cột <em>Test Data</em> ghi giá trị như <code>orderId = invalid-uuid-format</code>. Cột <em>Test Steps</em> ghi method và đường dẫn HTTP đầy đủ.</p>
+    </section>
+
+    <section class="section">
+      <h2><span class="num">2</span> Hạ Tầng Công Nghệ &amp; Lưu Trữ (Monorepo 3 Lớp)</h2>
+      <div class="grid-3">
+        <div class="box-card" style="border-left: 4px solid #1d4ed8;">
+          <h4>Frontend Web UI (Port 5173)</h4>
+          <p><strong>React 19 + TypeScript + Vite + Tailwind</strong>. Giao diện tiếng Việt và Anh gồm Khám phá API, Bộ test, Kết quả chạy và Thay đổi &amp; hồi quy.</p>
+        </div>
+        <div class="box-card" style="border-left: 4px solid #4338ca;">
+          <h4>Backend &amp; Playwright Engine (Port 3001)</h4>
+          <p><strong>Node.js 24 + Express 5 + @playwright/test + Ajv</strong>. Chạy <code>APIRequestContext</code> không cần tải Chromium; lưu trữ báo cáo Playwright HTML, biên dịch gói CI/CD GitHub Actions <code>.zip</code> và xuất Excel 3 Sheet.</p>
+        </div>
+        <div class="box-card" style="border-left: 4px solid #047857;">
+          <h4>SQLite 9 bảng (<code>data/platform.sqlite</code>)</h4>
+          <p>Dùng <code>node:sqlite</code> tích hợp sẵn: <code>specs</code>, <code>prerequisite_recipes</code>, <code>test_cases</code> (lifecycle + Ajv validation), <code>test_runs</code> (Playwright report path), <code>test_results</code>, <code>baselines</code>, <code>ai_generation_cache</code>, <code>impact_forecasts</code> và <code>regression_comparisons</code>.</p>
+        </div>
       </div>
     </section>
 
     <section class="section">
-      <h2><span class="num">3</span> Danh Mục 10 API Thực Tế Của MiniShop V1 (Đã Khảo Sát Từ <code>/openapi.json</code>)</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Method</th>
-            <th>Endpoint Path</th>
-            <th>Operation ID</th>
-            <th>Quy tắc Schema &amp; Mã phản hồi cần phủ Test</th>
-            <th>Chuỗi Tiền điều kiện (Prerequisites)</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><span class="method m-get">GET</span></td>
-            <td><code>/api/v1/products</code></td>
-            <td><code>listProducts</code></td>
-            <td>Query <code>sku</code> tùy chọn (1..40 ký tự) &bull; <code>200, 422</code></td>
-            <td>Không (Nguồn lấy <code>productId</code> động)</td>
-          </tr>
-          <tr>
-            <td><span class="method m-get">GET</span></td>
-            <td><code>/api/v1/products/{productId}</code></td>
-            <td><code>getProduct</code></td>
-            <td><code>productId</code> định dạng UUID &bull; <code>200, 404, 422</code></td>
-            <td><code>listProducts</code> &#8594; <code>{{productId}}</code></td>
-          </tr>
-          <tr>
-            <td><span class="method m-post">POST</span></td>
-            <td><code>/api/v1/customers</code></td>
-            <td><code>createCustomer</code></td>
-            <td><code>name</code> (1..100), <code>email</code> unique, cấm thừa field &bull; <code>201, 409, 422</code></td>
-            <td>Sinh <code>{{$uniqueEmail}}</code> mới mỗi lượt chạy</td>
-          </tr>
-          <tr>
-            <td><span class="method m-get">GET</span></td>
-            <td><code>/api/v1/customers/{customerId}</code></td>
-            <td><code>getCustomer</code></td>
-            <td><code>customerId</code> định dạng UUID &bull; <code>200, 404, 422</code></td>
-            <td><code>createCustomer</code> &#8594; <code>{{customerId}}</code></td>
-          </tr>
-          <tr>
-            <td><span class="method m-post">POST</span></td>
-            <td><code>/api/v1/carts</code></td>
-            <td><code>createCart</code></td>
-            <td><code>customerId</code> UUID, tạo giỏ <code>OPEN</code> rỗng &bull; <code>201, 404, 422</code></td>
-            <td><code>createCustomer</code> &#8594; <code>{{customerId}}</code></td>
-          </tr>
-          <tr>
-            <td><span class="method m-get">GET</span></td>
-            <td><code>/api/v1/carts/{cartId}</code></td>
-            <td><code>getCart</code></td>
-            <td><code>cartId</code> định dạng UUID &bull; <code>200, 404, 422</code></td>
-            <td><code>createCart</code> &#8594; <code>{{cartId}}</code></td>
-          </tr>
-          <tr>
-            <td><span class="method m-put">PUT</span></td>
-            <td><code>/api/v1/carts/{cartId}/items/{productId}</code></td>
-            <td><code>setCartItem</code></td>
-            <td><code>quantity</code> số nguyên biên <code>1..99</code>, giỏ đang <code>OPEN</code> &bull; <code>200, 404, 409, 422</code></td>
-            <td><code>createCart</code> + <code>listProducts</code></td>
-          </tr>
-          <tr>
-            <td><span class="method m-post">POST</span></td>
-            <td><code>/api/v1/orders</code></td>
-            <td><code>createOrder</code></td>
-            <td><code>cartId</code> UUID, giỏ <code>OPEN</code> &amp; có hàng &#8594; đơn <code>PLACED</code> &bull; <code>201, 404, 409, 422</code></td>
-            <td><code>createCustomer</code> &#8594; <code>createCart</code> &#8594; <code>setCartItem</code></td>
-          </tr>
-          <tr>
-            <td><span class="method m-get">GET</span></td>
-            <td><code>/api/v1/orders/{orderId}</code></td>
-            <td><code>getOrder</code></td>
-            <td><code>orderId</code> định dạng UUID &bull; <code>200, 404, 422</code></td>
-            <td>Chuỗi tạo đơn &#8594; <code>createOrder</code></td>
-          </tr>
-          <tr>
-            <td><span class="method m-post">POST</span></td>
-            <td><code>/api/v1/orders/{orderId}/cancel</code></td>
-            <td><code>cancelOrder</code></td>
-            <td><code>orderId</code> UUID, chỉ hủy đơn đang <code>PLACED</code> &bull; <code>200, 404, 409, 422</code></td>
-            <td>Chuỗi tạo đơn &#8594; <code>createOrder</code></td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
-
-    <section class="section">
-      <h2><span class="num">4</span> Lộ Trình 8 Tuần &amp; Khớp Nối Nâng Cấp Từ Part 01 Lên Part 02</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Chặng</th>
-            <th>Tuần</th>
-            <th>Cổng Chất Lượng</th>
-            <th>Nội dung Bàn giao &amp; Bằng chứng Nghiệm thu</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><span class="qg-badge qg-now">PART 01 (Triển khai ngay)</span></td>
-            <td><strong>W1 – W2</strong></td>
-            <td><strong>QG1: Foundation</strong></td>
-            <td>Import Swagger V1; tổng hợp &amp; Verify <code>Prerequisite Recipes</code>; Hybrid AI sinh test POS / NEG / BND cho 10 API kèm mã <code>stableId</code> cố định &amp; 3-Zone <code>dependencyFootprint</code>.</td>
-          </tr>
-          <tr>
-            <td><span class="qg-badge qg-now">PART 01 (Triển khai ngay)</span></td>
-            <td><strong>W3 – W4</strong></td>
-            <td><strong>QG2: V1 Baseline</strong></td>
-            <td>Tự động tạo dữ liệu tiền điều kiện động mỗi lượt chạy; thực thi Full Suite trên Backend V1 thật đạt Coverage <code>10/10</code>; khóa mốc <strong>V1 Baseline</strong> &amp; xuất báo cáo HTML / JSON / CSV.</td>
-          </tr>
-          <tr>
-            <td><span class="qg-badge qg-next">PART 02 (Nâng cấp tiếp)</span></td>
-            <td><strong>W5 – W6</strong></td>
-            <td><strong>QG3: Impact Forecast</strong></td>
-            <td>Nạp Swagger V2 (5 thay đổi); đối chiếu với 3-Zone <code>dependencyFootprint</code> để tách rõ <em>Direct Contract Impact</em> &amp; <em>Transitive Setup Impact</em>; khóa dự báo ở cuối Tuần 6.</td>
-          </tr>
-          <tr>
-            <td><span class="qg-badge qg-next">PART 02 (Nâng cấp tiếp)</span></td>
-            <td><strong>W7 – W8</strong></td>
-            <td><strong>QG4 &amp; FINAL Demo</strong></td>
-            <td>Chạy hồi quy trên Backend V2 cô lập (cả bản V1 gốc và bản cập nhật <code>Prerequisite Recipe V2</code> chống kẹt dây chuyền); tính <code>Impact Precision / Recall</code> và Demo trên Web UI.</td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
-
-    <section class="section">
-      <h2><span class="num">5</span> Phân Công 6 Sub-Tasks Trên Studio &amp; Yêu Cầu Ảnh Chụp Bằng Chứng</h2>
+      <h2><span class="num">3</span> Phân công theo mô-đun và bằng chứng bàn giao</h2>
       <table>
         <thead>
           <tr>
             <th>Ticket</th>
             <th>Sub-task trên Studio</th>
-            <th>Thành viên (Đề xuất)</th>
+            <th>Thành viên</th>
             <th>Module phụ trách</th>
-            <th>Ảnh chụp màn hình bằng chứng khi đóng Ticket</th>
+            <th>Bằng chứng nghiệm thu</th>
           </tr>
         </thead>
         <tbody>
@@ -519,45 +173,46 @@
             <td>Spec Importer &amp; Candidate Graph Extractor</td>
             <td><strong>Nguyễn Tấn Phát</strong></td>
             <td><code>openapiParser.ts</code></td>
-            <td>10 API MiniShop đã giải <code>$ref</code> kèm gợi ý nối khóa <code>*Id</code>, tín hiệu trạng thái <code>409</code> &amp; kết quả pass unit test.</td>
+            <td>Nhập đặc tả Mini Shop, Swagger 2.0 và OpenAPI 3.x.</td>
           </tr>
           <tr>
             <td><strong>ST-02</strong></td>
-            <td>Recipe Synthesizer &amp; Hybrid Test Generator</td>
+            <td>Zero-Cost AI Pool, Recipes &amp; Stage 2 Ajv Validator</td>
             <td><strong>Thôi Đại Phát</strong></td>
-            <td><code>testGenerator.ts</code></td>
-            <td>Bộ <code>Prerequisite Recipes</code> và test <code>POS / NEG / BND</code> có <code>stableId</code> cùng 3-Zone <code>dependencyFootprint</code>.</td>
+            <td><code>testGenerator.ts</code>, <code>contractValidator.ts</code></td>
+            <td>Bộ test gắn nhãn <code>VALIDATED</code> / <code>APPROVED</code>, kiểm chứng Ajv + DAG &amp; Cache 0-token.</td>
           </tr>
           <tr>
             <td><strong>ST-03</strong></td>
-            <td>Dynamic Prerequisite Runner &amp; Chain Probe</td>
+            <td>Stage 3 Playwright Compiler, Runner &amp; Chain Verifier</td>
             <td><strong>Đặng Duy Khánh</strong></td>
-            <td><code>testRunner.ts</code></td>
-            <td>Kết quả <code>Verify Setup Chain</code> thành công và log chạy thật chuỗi tạo &amp; hủy Đơn hàng với UUID động trả về <code>PASS</code>.</td>
+            <td><code>playwrightCompiler.ts</code>, <code>playwrightRunner.ts</code>, <code>apiRuntime.ts</code></td>
+            <td>Code <code>*.api.spec.ts</code>, bài kiểm thử tích hợp cục bộ và Playwright HTML Report.</td>
           </tr>
           <tr>
             <td><strong>ST-04</strong></td>
-            <td>SQLite Storage (6 Bảng), Baseline &amp; Exporter</td>
+            <td>SQLite, phân tích hồi quy và xuất báo cáo</td>
             <td><strong>Đoàn Anh Tuấn</strong></td>
-            <td><code>sqlite.ts</code>, <code>exporter.ts</code></td>
-            <td>Báo cáo <code>HTML</code> mở trên trình duyệt kèm bản chụp <code>V1 Baseline</code> &amp; bảng <code>prerequisite_recipes</code>.</td>
+            <td><code>sqlite.ts</code>, <code>maintenanceEngine.ts</code>, <code>regressionWorkflow.ts</code>, <code>xlsxBuilder.ts</code></td>
+            <td>Excel 3 sheet, dự báo đã khóa và báo cáo đối chiếu.</td>
           </tr>
           <tr>
             <td><strong>ST-05</strong></td>
-            <td>UI: API Explorer (Recipe Editor) &amp; Test Studio</td>
+            <td>UI: API Explorer &amp; Generate/Validate Studio</td>
             <td><strong>Nguyen Thu</strong></td>
-            <td><code>ApiExplorer.tsx</code>, <code>TestCaseStudio.tsx</code></td>
-            <td>Giao diện Tab 1 (chỉnh &amp; Verify <code>Prerequisite Recipe</code>) và Tab 2 (Visual Form + JSON Editor chỉnh sửa test).</td>
+            <td><code>ApiExplorer.tsx</code>, <code>TestCaseStudio.tsx</code>, <code>App.tsx</code></td>
+            <td>Modal AI Pool đa Key/Model, Tab 1 &amp; Tab 2 xem code Playwright trên UI.</td>
           </tr>
           <tr>
             <td><strong>ST-06</strong></td>
-            <td>UI: Execution Dashboard &amp; V2 Shell</td>
+            <td>UI: Kết quả chạy và Thay đổi &amp; hồi quy</td>
             <td><strong>Tạ Minh Đức</strong></td>
             <td><code>ExecutionDashboard.tsx</code>, <code>ChangeRegression.tsx</code></td>
-            <td>Giao diện Tab 3 hiển thị <code>10/10 Coverage</code>, Request/Response thật và Tab 4 nhận Baseline.</td>
+            <td>Mở báo cáo Playwright, duyệt đề xuất và xem ba lượt đối chiếu.</td>
           </tr>
         </tbody>
       </table>
+      <p>Bài kiểm thử tích hợp bao phủ năm thay đổi trên hai máy chủ Express cục bộ. Nghiệm thu trên backend của đề bài cần đặc tả mới và URL máy chủ tương ứng. Xem <a href="../README.md">hướng dẫn chạy dự án</a>.</p>
     </section>
   </div>
 </body>

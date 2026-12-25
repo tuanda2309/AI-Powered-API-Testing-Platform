@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { validatePayloadAgainstSchema } from './contractValidator.ts';
 import type {
   AssertionOutcome,
   CoverageMetrics,
@@ -456,6 +457,24 @@ export function evaluateAssertion(
           : `Latency ${trace.latencyMs}ms exceeded ${limit}ms`,
       };
     }
+    case 'JSON_SCHEMA': {
+      const targetVal = extractByJsonPath(body, assertion.target || '$');
+      const schema =
+        assertion.expected && typeof assertion.expected === 'object'
+          ? (assertion.expected as Record<string, unknown>)
+          : {};
+      const check = validatePayloadAgainstSchema(schema, targetVal);
+      return {
+        assertionId: assertion.id,
+        description: assertion.description,
+        passed: check.valid,
+        actual: check.valid ? 'valid' : check.errors.join('; '),
+        expected: 'OpenAPI JSON Schema',
+        message: check.valid
+          ? 'Response JSON matched OpenAPI JSON Schema (Ajv)'
+          : `JSON Schema mismatch: ${check.errors.join('; ')}`,
+      };
+    }
   }
 }
 
@@ -612,7 +631,7 @@ export async function executeTestSuite(
     const needsSetup =
       !tc.useRecipeSetup
         ? activeSetupSteps.length > 0
-        : reqVarProbe.unresolved.length > 0;
+        : reqVarProbe.unresolved.length > 0 || (tc.category === 'POSITIVE' && activeSetupSteps.length > 0);
 
     if (needsSetup) {
       for (const step of activeSetupSteps) {

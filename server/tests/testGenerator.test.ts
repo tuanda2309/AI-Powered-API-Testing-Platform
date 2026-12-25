@@ -539,4 +539,93 @@ describe('ST-02: Prerequisite Recipes & Hybrid Schema/AI Test Generator', () => 
     assert.equal(formPos.request.headers?.['Content-Type'], 'application/x-www-form-urlencoded');
     assert.deepEqual(formPos.request.body, { nickname: 'neo' });
   });
+
+  it('auto-chains Register -> Login -> {{authToken}} header and CRUD $.data.id setup + teardown', () => {
+    const authCrudSpec = parseOpenApiSpec({
+      swagger: '2.0',
+      info: { title: 'Auth Notes CRUD', version: '1.0.0' },
+      securityDefinitions: {
+        xAuthToken: { type: 'apiKey', name: 'x-auth-token', in: 'header' },
+      },
+      paths: {
+        '/users/register': {
+          post: {
+            parameters: [
+              { name: 'name', in: 'formData', required: true, type: 'string' },
+              { name: 'email', in: 'formData', required: true, type: 'string' },
+              { name: 'password', in: 'formData', required: true, type: 'string' },
+            ],
+            responses: { '201': { description: 'Created' } },
+          },
+        },
+        '/users/login': {
+          post: {
+            parameters: [
+              { name: 'email', in: 'formData', required: true, type: 'string' },
+              { name: 'password', in: 'formData', required: true, type: 'string' },
+            ],
+            responses: {
+              '200': {
+                schema: {
+                  type: 'object',
+                  properties: { data: { type: 'object', properties: { token: { type: 'string' } } } },
+                },
+              },
+            },
+          },
+        },
+        '/notes': {
+          post: {
+            security: [{ xAuthToken: [] }],
+            parameters: [
+              { name: 'title', in: 'formData', required: true, type: 'string' },
+              { name: 'description', in: 'formData', required: true, type: 'string' },
+              { name: 'category', in: 'formData', required: true, type: 'string', enum: ['Home', 'Work'] },
+            ],
+            responses: {
+              '200': {
+                schema: {
+                  type: 'object',
+                  properties: { data: { type: 'object', properties: { id: { type: 'string' } } } },
+                },
+              },
+            },
+          },
+        },
+        '/notes/{id}': {
+          get: {
+            security: [{ xAuthToken: [] }],
+            parameters: [{ name: 'id', in: 'path', required: true, type: 'string' }],
+            responses: { '200': { description: 'OK' } },
+          },
+          delete: {
+            security: [{ xAuthToken: [] }],
+            parameters: [{ name: 'id', in: 'path', required: true, type: 'string' }],
+            responses: { '200': { description: 'Deleted' } },
+          },
+        },
+      },
+    });
+
+    const recipes = synthesizePrerequisiteRecipes(authCrudSpec);
+    const getNoteRecipe = recipes.find((r) => r.operationId === 'get_notes_id')!;
+    assert.deepEqual(
+      getNoteRecipe.steps.map((s) => s.operationId),
+      ['post_users_register', 'post_users_login', 'post_notes'],
+    );
+    assert.ok(
+      getNoteRecipe.steps[1].extractions.some((e) => e.variableName === 'authToken' && e.jsonPath === '$.data.token'),
+    );
+    assert.equal(getNoteRecipe.steps[2].headers?.['x-auth-token'], '{{authToken}}');
+    assert.ok(
+      getNoteRecipe.steps[2].extractions.some((e) => e.variableName === 'id' && e.jsonPath === '$.data.id'),
+    );
+    assert.equal(getNoteRecipe.teardownSteps[0]?.operationId, 'delete_notes_id');
+    assert.equal(getNoteRecipe.teardownSteps[0]?.headers?.['x-auth-token'], '{{authToken}}');
+
+    const tests = generateSchemaTestCases(authCrudSpec, recipes);
+    const getNotePos = tests.find((t) => t.operationId === 'get_notes_id' && t.category === 'POSITIVE')!;
+    assert.equal(getNotePos.request.headers?.['x-auth-token'], '{{authToken}}');
+    assert.equal(getNotePos.request.path, '/notes/{{id}}');
+  });
 });

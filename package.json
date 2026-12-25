@@ -2,10 +2,7 @@
   "name": "ai-api-testing-platform",
   "version": "1.0.0",
   "private": true,
-  "description": "AI-Powered API Testing Platform (Part 01: W1-W4 Foundation & V1 Baseline, Part 02 Ready)",
-  "engines": {
-    "node": ">=22.18.0"
-  },
+  "description": "API TestBench for OpenAPI testing and live regression",
   "workspaces": [
     "server",
     "client"
@@ -15,10 +12,11 @@
     "dev:server": "npm run dev --workspace=server",
     "dev:client": "npm run dev --workspace=client",
     "build": "npm run build --workspace=server && npm run build --workspace=client",
-    "build:demo": "vite build --config demo/vite.config.ts",
-    "test": "npm test --workspace=server"
+    "test": "npm test --workspace=server",
+    "test:playwright": "node ./node_modules/@playwright/test/cli.js test --config=playwright-suite/playwright.config.ts"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "concurrently": "^9.1.2",
     "typescript": "^5.8.2"
   }

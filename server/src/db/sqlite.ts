@@ -3,25 +3,85 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import type {
+  AiProvider,
+  AiSettingsSummary,
   BaselineRecord,
+  HealSuiteResult,
+  ImpactForecast,
+  RegressionComparison,
   PrerequisiteRecipe,
   SpecRecord,
   TestCase,
+  TestLifecycleStatus,
   TestResultRecord,
   TestRunRecord,
+  ValidationReport,
 } from '../../../shared/types.ts';
 
-const SUPPORTED_GEMINI_MODELS = new Set(['gemini-4-hydrogen']);
+export interface RunInputs {
+  spec: SpecRecord;
+  tests: TestCase[];
+  recipes: PrerequisiteRecipe[];
+}
 
-function normalizeGeminiModel(model?: string): string {
+export interface StoredForecast {
+  forecast: ImpactForecast;
+  base: RunInputs;
+  target: SpecRecord;
+  baselineResults: TestResultRecord[];
+}
+
+export interface StoredRegression {
+  comparison: RegressionComparison;
+  preview?: { id: string; plan: HealSuiteResult; targetFingerprint: string };
+  appliedPreviewId?: string;
+}
+
+export const SUPPORTED_GEMINI_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemini-4-hydrogen',
+] as const;
+
+const SUPPORTED_GEMINI_MODEL_SET = new Set<string>(SUPPORTED_GEMINI_MODELS);
+
+export function normalizeGeminiModel(model?: string): string {
   const trimmed = model?.trim() || '';
-  return SUPPORTED_GEMINI_MODELS.has(trimmed) ? trimmed : 'gemini-4-hydrogen';
+  return SUPPORTED_GEMINI_MODEL_SET.has(trimmed) ? trimmed : 'gemini-3.5-flash-lite';
+}
+
+export function parseKeyPool(raw?: string): string[] {
+  if (!raw) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of raw.split(/[\r\n,;]+/)) {
+    const k = part.trim();
+    if (k && !seen.has(k)) {
+      seen.add(k);
+      out.push(k);
+    }
+  }
+  return out;
+}
+
+export interface RawAiConfig {
+  provider: AiProvider;
+  apiKey: string;
+  apiKeys: string[];
+  model: string;
+  openAiBaseUrl: string;
+  openAiApiKey: string;
+  openAiModel: string;
 }
 
 export class PlatformStore {
   private db: DatabaseSync;
-  private runtimeGeminiKey: string;
+  private runtimeGeminiKeys: string[];
   private runtimeGeminiModel: string;
+  private runtimeProvider: AiProvider;
+  private runtimeOpenAiBaseUrl: string;
+  private runtimeOpenAiApiKey: string;
+  private runtimeOpenAiModel: string;
   private envFilePath?: string;
 
   constructor(dbPath: string, envFilePath?: string) {
@@ -30,8 +90,21 @@ export class PlatformStore {
     }
     this.db = new DatabaseSync(dbPath);
     this.envFilePath = envFilePath;
-    this.runtimeGeminiKey = process.env.GEMINI_API_KEY?.trim() || '';
+
+    const envKeys = [
+      ...parseKeyPool(process.env.GEMINI_API_KEYS),
+      ...parseKeyPool(process.env.GEMINI_API_KEY),
+    ];
+    this.runtimeGeminiKeys = Array.from(new Set(envKeys));
     this.runtimeGeminiModel = normalizeGeminiModel(process.env.GEMINI_MODEL);
+    this.runtimeOpenAiBaseUrl = process.env.OPENAI_COMPAT_BASE_URL?.trim() || '';
+    this.runtimeOpenAiApiKey = process.env.OPENAI_COMPAT_API_KEY?.trim() || '';
+    this.runtimeOpenAiModel = process.env.OPENAI_COMPAT_MODEL?.trim() || 'llama-3.3-70b-versatile';
+    this.runtimeProvider =
+      process.env.AI_PROVIDER?.trim() === 'openai-compatible' && this.runtimeOpenAiBaseUrl
+        ? 'openai-compatible'
+        : 'gemini';
+
     this.initSchema();
   }
 
@@ -86,6 +159,9 @@ export class PlatformStore {
         teardown_steps_json TEXT NOT NULL,
         dependency_footprint_json TEXT NOT NULL,
         source TEXT NOT NULL,
+        lifecycle_status TEXT NOT NULL DEFAULT 'VALIDATED',
+        validation_json TEXT,
+        operation_schema_hash TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         FOREIGN KEY (spec_id) REFERENCES specs(id) ON DELETE CASCADE
@@ -101,6 +177,8 @@ export class PlatformStore {
         setup_errors INTEGER NOT NULL,
         intentional_incompatibilities INTEGER NOT NULL,
         coverage_json TEXT NOT NULL,
+        execution_engine TEXT NOT NULL DEFAULT 'IN_PROCESS',
+        playwright_report_path TEXT,
         started_at TEXT NOT NULL,
         finished_at TEXT NOT NULL,
         FOREIGN KEY (spec_id) REFERENCES specs(id) ON DELETE CASCADE
@@ -137,39 +215,159 @@ export class PlatformStore {
         snapshot_json TEXT NOT NULL,
         FOREIGN KEY (spec_id) REFERENCES specs(id) ON DELETE CASCADE
       );
+
+      CREATE TABLE IF NOT EXISTS ai_generation_cache (
+        cache_key TEXT PRIMARY KEY,
+        operation_hash TEXT NOT NULL,
+        response_json TEXT NOT NULL,
+        model_used TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS impact_forecasts (
+        id TEXT PRIMARY KEY,
+        locked_at TEXT NOT NULL,
+        snapshot_json TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS regression_comparisons (
+        forecast_id TEXT PRIMARY KEY REFERENCES impact_forecasts(id),
+        comparison_json TEXT NOT NULL
+      );
     `);
+
+    // Non-destructive column migrations for existing platform.sqlite databases
+    this.ensureColumn('test_cases', 'lifecycle_status', "TEXT NOT NULL DEFAULT 'VALIDATED'");
+    this.ensureColumn('test_cases', 'validation_json', 'TEXT');
+    this.ensureColumn('test_cases', 'operation_schema_hash', 'TEXT');
+    this.ensureColumn('test_runs', 'execution_engine', "TEXT NOT NULL DEFAULT 'IN_PROCESS'");
+    this.ensureColumn('test_runs', 'execution_inputs_json', 'TEXT');
+    this.ensureColumn('test_runs', 'playwright_report_path', 'TEXT');
+  }
+
+  private ensureColumn(table: string, column: string, definition: string): void {
+    const cols = this.db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+    if (!cols.some((c) => c.name === column)) {
+      this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition};`);
+    }
   }
 
   close(): void {
     this.db.close();
   }
 
-  // Runtime AI Settings (kept in memory + env so secret keys are never leaked to disk)
-  getAiSettings(): { hasApiKey: boolean; maskedKey: string; model: string } {
-    const key = this.runtimeGeminiKey;
+  // AI Cache (0-Token SHA-256 Operation Schema Cache)
+  getAiCache(cacheKey: string): { responseJson: string; modelUsed: string; createdAt: string } | undefined {
+    const row = this.db
+      .prepare('SELECT response_json, model_used, created_at FROM ai_generation_cache WHERE cache_key = ?')
+      .get(cacheKey) as Record<string, unknown> | undefined;
+    if (!row) return undefined;
     return {
-      hasApiKey: Boolean(key),
-      maskedKey: key ? `${key.slice(0, 4)}...${key.slice(-4)}` : '',
-      model: this.runtimeGeminiModel,
+      responseJson: String(row.response_json),
+      modelUsed: String(row.model_used),
+      createdAt: String(row.created_at),
     };
   }
 
-  getRawGeminiConfig(): { apiKey: string; model: string } {
+  setAiCache(cacheKey: string, operationHash: string, responseJson: string, modelUsed: string): void {
+    this.db
+      .prepare(`
+        INSERT INTO ai_generation_cache (cache_key, operation_hash, response_json, model_used, created_at)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(cache_key) DO UPDATE SET
+          operation_hash = excluded.operation_hash,
+          response_json = excluded.response_json,
+          model_used = excluded.model_used,
+          created_at = excluded.created_at
+      `)
+      .run(cacheKey, operationHash, responseJson, modelUsed, new Date().toISOString());
+  }
+
+  countAiCache(): number {
+    const row = this.db.prepare('SELECT COUNT(*) AS cnt FROM ai_generation_cache').get() as
+      | { cnt?: number }
+      | undefined;
+    return Number(row?.cnt ?? 0);
+  }
+
+  clearAiCache(): void {
+    this.db.prepare('DELETE FROM ai_generation_cache').run();
+  }
+
+  // Runtime AI Settings (secret keys masked in API responses and persisted only to gitignored .env)
+  getAiSettings(): AiSettingsSummary {
+    const primary = this.runtimeGeminiKeys[0] || '';
+    const hasGemini = this.runtimeGeminiKeys.length > 0;
+    const hasOpenAi = Boolean(this.runtimeOpenAiBaseUrl);
     return {
-      apiKey: this.runtimeGeminiKey,
+      hasApiKey: hasGemini || (this.runtimeProvider === 'openai-compatible' && hasOpenAi),
+      maskedKey: primary
+        ? `${primary.slice(0, 4)}...${primary.slice(-4)}`
+        : this.runtimeOpenAiBaseUrl
+          ? this.runtimeOpenAiBaseUrl
+          : '',
+      keyPoolSize: this.runtimeGeminiKeys.length,
       model: this.runtimeGeminiModel,
+      provider: this.runtimeProvider,
+      openAiBaseUrl: this.runtimeOpenAiBaseUrl || undefined,
+      openAiModel: this.runtimeOpenAiModel || undefined,
+      hasOpenAiKey: Boolean(this.runtimeOpenAiApiKey),
+      cacheEntriesCount: this.countAiCache(),
     };
   }
 
-  setAiSettings(params: { apiKey?: string; model?: string; clearKey?: boolean }): void {
+  getRawGeminiConfig(): RawAiConfig {
+    return {
+      provider: this.runtimeProvider,
+      apiKey: this.runtimeGeminiKeys[0] || '',
+      apiKeys: [...this.runtimeGeminiKeys],
+      model: this.runtimeGeminiModel,
+      openAiBaseUrl: this.runtimeOpenAiBaseUrl,
+      openAiApiKey: this.runtimeOpenAiApiKey,
+      openAiModel: this.runtimeOpenAiModel,
+    };
+  }
+
+  setAiSettings(params: {
+    apiKey?: string;
+    apiKeys?: string;
+    model?: string;
+    clearKey?: boolean;
+    provider?: AiProvider;
+    openAiBaseUrl?: string;
+    openAiApiKey?: string;
+    openAiModel?: string;
+  }): void {
     if (params.clearKey) {
-      this.runtimeGeminiKey = '';
-    } else if (typeof params.apiKey === 'string' && params.apiKey.trim()) {
-      this.runtimeGeminiKey = params.apiKey.trim();
+      this.runtimeGeminiKeys = [];
+    } else {
+      const incomingRaw =
+        typeof params.apiKeys === 'string' && params.apiKeys.trim()
+          ? params.apiKeys
+          : typeof params.apiKey === 'string' && params.apiKey.trim()
+            ? params.apiKey
+            : '';
+      if (incomingRaw) {
+        this.runtimeGeminiKeys = parseKeyPool(incomingRaw);
+      }
     }
+
     if (typeof params.model === 'string' && params.model.trim()) {
       this.runtimeGeminiModel = normalizeGeminiModel(params.model);
     }
+    if (params.provider === 'gemini' || params.provider === 'openai-compatible') {
+      this.runtimeProvider = params.provider;
+    }
+    if (typeof params.openAiBaseUrl === 'string') {
+      this.runtimeOpenAiBaseUrl = params.openAiBaseUrl.trim();
+    }
+    if (typeof params.openAiApiKey === 'string' && params.openAiApiKey.trim()) {
+      this.runtimeOpenAiApiKey = params.openAiApiKey.trim();
+    }
+    if (typeof params.openAiModel === 'string' && params.openAiModel.trim()) {
+      this.runtimeOpenAiModel = params.openAiModel.trim();
+    }
+
     if (this.envFilePath) {
       this.persistEnvSettings();
     }
@@ -178,15 +376,29 @@ export class PlatformStore {
   private persistEnvSettings(): void {
     if (!this.envFilePath) return;
     try {
-      const portLine = `PORT=${process.env.PORT || 3001}`;
-      const content = `${portLine}\nGEMINI_API_KEY=${this.runtimeGeminiKey}\nGEMINI_MODEL=${this.runtimeGeminiModel}\n`;
-      fs.writeFileSync(this.envFilePath, content, 'utf-8');
+      const lines: string[] = [
+        `PORT=${process.env.PORT || 3001}`,
+        `GEMINI_API_KEY=${this.runtimeGeminiKeys[0] || ''}`,
+        `GEMINI_API_KEYS=${this.runtimeGeminiKeys.join(',')}`,
+        `GEMINI_MODEL=${this.runtimeGeminiModel}`,
+        `AI_PROVIDER=${this.runtimeProvider}`,
+      ];
+      if (this.runtimeOpenAiBaseUrl) {
+        lines.push(`OPENAI_COMPAT_BASE_URL=${this.runtimeOpenAiBaseUrl}`);
+      }
+      if (this.runtimeOpenAiApiKey) {
+        lines.push(`OPENAI_COMPAT_API_KEY=${this.runtimeOpenAiApiKey}`);
+      }
+      if (this.runtimeOpenAiModel) {
+        lines.push(`OPENAI_COMPAT_MODEL=${this.runtimeOpenAiModel}`);
+      }
+      fs.writeFileSync(this.envFilePath, `${lines.join('\n')}\n`, 'utf-8');
     } catch {
       // Ignore filesystem write errors in read-only environments
     }
   }
 
-  // Specs (uses ON CONFLICT DO UPDATE instead of INSERT OR REPLACE so child foreign keys are NEVER cascade-deleted)
+  // Specs (uses ON CONFLICT DO UPDATE so child foreign keys are NEVER cascade-deleted)
   saveSpec(spec: SpecRecord): void {
     const stmt = this.db.prepare(`
       INSERT INTO specs (
@@ -331,7 +543,7 @@ export class PlatformStore {
     };
   }
 
-  // Test Cases
+  // Test Cases (protects MANUAL and APPROVED lifecycle tests from regeneration drift)
   replaceGeneratedTests(
     specId: string,
     testCases: TestCase[],
@@ -339,8 +551,8 @@ export class PlatformStore {
     preserveExistingAi = false,
   ): void {
     const keepFilter = preserveExistingAi
-      ? "AND source NOT IN ('MANUAL', 'AI', 'HYBRID')"
-      : "AND source != 'MANUAL'";
+      ? "AND source NOT IN ('MANUAL', 'AI', 'HYBRID') AND lifecycle_status != 'APPROVED'"
+      : "AND source != 'MANUAL' AND lifecycle_status != 'APPROVED'";
     if (operationIds && operationIds.length > 0) {
       const delStmt = this.db.prepare(
         `DELETE FROM test_cases WHERE spec_id = ? AND operation_id = ? ${keepFilter}`,
@@ -351,9 +563,37 @@ export class PlatformStore {
     } else {
       this.db.prepare(`DELETE FROM test_cases WHERE spec_id = ? ${keepFilter}`).run(specId);
     }
+
+    const protectedStableIds = new Set(
+      this.listTestCases(specId)
+        .filter((t) => t.lifecycleStatus === 'APPROVED' || t.source === 'MANUAL')
+        .map((t) => t.stableId),
+    );
+
     for (const tc of testCases) {
+      if (protectedStableIds.has(tc.stableId)) {
+        continue;
+      }
       this.upsertTestCase(tc);
     }
+  }
+
+  approveTestCases(specId: string, testCaseIds?: string[]): TestCase[] {
+    const all = this.listTestCases(specId);
+    const idSet = testCaseIds?.length ? new Set(testCaseIds) : null;
+    const now = new Date().toISOString();
+    for (const tc of all) {
+      if (idSet && !idSet.has(tc.id)) continue;
+      if (tc.validation && !tc.validation.valid) continue;
+      if (tc.lifecycleStatus !== 'APPROVED') {
+        this.upsertTestCase({
+          ...tc,
+          lifecycleStatus: 'APPROVED',
+          updatedAt: now,
+        });
+      }
+    }
+    return this.listTestCases(specId);
   }
 
   upsertTestCase(tc: TestCase): void {
@@ -362,8 +602,9 @@ export class PlatformStore {
         id, spec_id, stable_id, operation_id, recipe_id, use_recipe_setup,
         title, description, category, variant, enabled,
         setup_steps_json, request_json, assertions_json, teardown_steps_json,
-        dependency_footprint_json, source, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        dependency_footprint_json, source, lifecycle_status, validation_json,
+        operation_schema_hash, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         stable_id = excluded.stable_id,
         operation_id = excluded.operation_id,
@@ -380,6 +621,9 @@ export class PlatformStore {
         teardown_steps_json = excluded.teardown_steps_json,
         dependency_footprint_json = excluded.dependency_footprint_json,
         source = excluded.source,
+        lifecycle_status = excluded.lifecycle_status,
+        validation_json = excluded.validation_json,
+        operation_schema_hash = excluded.operation_schema_hash,
         updated_at = excluded.updated_at
     `);
     stmt.run(
@@ -400,6 +644,9 @@ export class PlatformStore {
       JSON.stringify(tc.teardownSteps),
       JSON.stringify(tc.dependencyFootprint),
       tc.source,
+      tc.lifecycleStatus ?? 'VALIDATED',
+      tc.validation ? JSON.stringify(tc.validation) : null,
+      tc.operationSchemaHash ?? null,
       tc.createdAt,
       tc.updatedAt,
     );
@@ -446,6 +693,9 @@ export class PlatformStore {
         teardownSteps: Array.isArray(item.teardownSteps) ? item.teardownSteps : [],
         assertions: Array.isArray(item.assertions) ? item.assertions : [],
         source: item.source || 'MANUAL',
+        lifecycleStatus: item.lifecycleStatus || prev?.lifecycleStatus || 'VALIDATED',
+        validation: item.validation || prev?.validation,
+        operationSchemaHash: item.operationSchemaHash || prev?.operationSchemaHash,
         createdAt: prev ? prev.createdAt : item.createdAt || now,
         updatedAt: now,
       };
@@ -474,20 +724,23 @@ export class PlatformStore {
       teardownSteps: JSON.parse(String(r.teardown_steps_json)),
       dependencyFootprint: JSON.parse(String(r.dependency_footprint_json)),
       source: String(r.source) as TestCase['source'],
+      lifecycleStatus: (r.lifecycle_status ? String(r.lifecycle_status) : 'VALIDATED') as TestLifecycleStatus,
+      validation: r.validation_json ? (JSON.parse(String(r.validation_json)) as ValidationReport) : undefined,
+      operationSchemaHash: r.operation_schema_hash ? String(r.operation_schema_hash) : undefined,
       createdAt: String(r.created_at),
       updatedAt: String(r.updated_at),
     };
   }
 
   // Test Runs & Results
-  saveTestRun(run: TestRunRecord, results: TestResultRecord[]): void {
+  saveTestRun(run: TestRunRecord, results: TestResultRecord[], playwrightReportPath?: string, inputs?: RunInputs): void {
     this.db
       .prepare(`
         INSERT INTO test_runs (
           id, spec_id, target_base_url, total, passed, failed,
           setup_errors, intentional_incompatibilities, coverage_json,
-          started_at, finished_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          execution_engine, playwright_report_path, started_at, finished_at, execution_inputs_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `)
       .run(
         run.id,
@@ -499,8 +752,11 @@ export class PlatformStore {
         run.setupErrors,
         run.intentionalIncompatibilities,
         JSON.stringify(run.coverage),
+        run.executionEngine ?? 'IN_PROCESS',
+        playwrightReportPath ?? null,
         run.startedAt,
         run.finishedAt,
+        inputs ? JSON.stringify(inputs) : null,
       );
 
     const resStmt = this.db.prepare(`
@@ -532,6 +788,57 @@ export class PlatformStore {
         res.executedAt,
       );
     }
+  }
+
+  getRunInputs(runId: string): RunInputs | undefined {
+    const row = this.db.prepare('SELECT execution_inputs_json FROM test_runs WHERE id = ?').get(runId);
+    return row?.execution_inputs_json ? JSON.parse(String(row.execution_inputs_json)) : undefined;
+  }
+
+  saveForecast(snapshot: StoredForecast): void {
+    this.db.prepare('INSERT INTO impact_forecasts VALUES (?, ?, ?)').run(
+      snapshot.forecast.id, snapshot.forecast.lockedAt, JSON.stringify(snapshot),
+    );
+  }
+
+  listForecasts(): ImpactForecast[] {
+    return this.db.prepare('SELECT snapshot_json FROM impact_forecasts ORDER BY locked_at DESC').all()
+      .map((row) => (JSON.parse(String(row.snapshot_json)) as StoredForecast).forecast);
+  }
+
+  getForecast(id: string): StoredForecast | undefined {
+    const row = this.db.prepare('SELECT snapshot_json FROM impact_forecasts WHERE id = ?').get(id);
+    return row ? JSON.parse(String(row.snapshot_json)) : undefined;
+  }
+
+  getRegression(id: string): StoredRegression | undefined {
+    const row = this.db.prepare('SELECT comparison_json FROM regression_comparisons WHERE forecast_id = ?').get(id);
+    return row ? JSON.parse(String(row.comparison_json)) : undefined;
+  }
+
+  saveRegression(id: string, state: StoredRegression): void {
+    this.db.prepare(`INSERT INTO regression_comparisons VALUES (?, ?)
+      ON CONFLICT(forecast_id) DO UPDATE SET comparison_json = excluded.comparison_json`)
+      .run(id, JSON.stringify(state));
+  }
+
+  transaction<T>(operation: () => T): T {
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const result = operation();
+      this.db.exec('COMMIT');
+      return result;
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  getPlaywrightReportPath(runId: string): string | undefined {
+    const row = this.db
+      .prepare('SELECT playwright_report_path FROM test_runs WHERE id = ?')
+      .get(runId) as { playwright_report_path?: string | null } | undefined;
+    return row?.playwright_report_path ? String(row.playwright_report_path) : undefined;
   }
 
   listTestRuns(specId: string): TestRunRecord[] {
@@ -580,6 +887,7 @@ export class PlatformStore {
   }
 
   private mapRunRow(r: Record<string, unknown>): TestRunRecord {
+    const reportPath = r.playwright_report_path ? String(r.playwright_report_path) : '';
     return {
       id: String(r.id),
       specId: String(r.spec_id),
@@ -590,6 +898,8 @@ export class PlatformStore {
       setupErrors: Number(r.setup_errors),
       intentionalIncompatibilities: Number(r.intentional_incompatibilities),
       coverage: JSON.parse(String(r.coverage_json)),
+      executionEngine: (r.execution_engine === 'PLAYWRIGHT' ? 'PLAYWRIGHT' : 'IN_PROCESS'),
+      playwrightReportAvailable: Boolean(reportPath && fs.existsSync(path.join(reportPath, 'index.html'))),
       startedAt: String(r.started_at),
       finishedAt: String(r.finished_at),
     };
@@ -606,10 +916,12 @@ export class PlatformStore {
     if (!spec) throw new Error(`Spec ${params.specId} not found`);
     const runBundle = this.getTestRunWithResults(params.runId);
     if (!runBundle) throw new Error(`Run ${params.runId} not found`);
+    if (runBundle.run.specId !== spec.id) throw new Error('The run belongs to another specification.');
 
-    const recipes = this.listRecipes(params.specId);
-    const testCases = this.listTestCases(params.specId);
-    const { rawSpec: _omit, ...specMeta } = spec;
+    const inputs = this.getRunInputs(params.runId);
+    const recipes = inputs?.recipes ?? this.listRecipes(params.specId);
+    const testCases = inputs?.tests ?? this.listTestCases(params.specId);
+    const { rawSpec: _omit, ...specMeta } = inputs?.spec ?? spec;
 
     const baseline: BaselineRecord = {
       id: `bl_${crypto.randomUUID().slice(0, 10)}`,
