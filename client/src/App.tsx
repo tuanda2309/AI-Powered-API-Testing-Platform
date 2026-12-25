@@ -1,0 +1,550 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  Compass,
+  Sparkles,
+  Activity,
+  GitCompare,
+  Settings,
+  X,
+  Globe,
+  CheckCircle2,
+  AlertTriangle,
+  KeyRound,
+} from 'lucide-react';
+import { api, type CleanSpec } from './api';
+import { dict, type Lang } from './i18n';
+import type {
+  BaselineRecord,
+  PrerequisiteRecipe,
+  TestCase,
+  TestResultRecord,
+  TestRunRecord,
+} from '../../shared/types';
+import { ApiExplorer } from './components/ApiExplorer';
+import { TestCaseStudio } from './components/TestCaseStudio';
+import { ExecutionDashboard } from './components/ExecutionDashboard';
+import { ChangeRegression } from './components/ChangeRegression';
+
+type TabKey = 'EXPLORER' | 'STUDIO' | 'DASHBOARD' | 'REGRESSION';
+
+export function App() {
+  const [lang, setLang] = useState<Lang>(() => {
+    const saved = localStorage.getItem('api-test-lang');
+    return saved === 'vi' ? 'vi' : 'en';
+  });
+  const t = dict[lang];
+
+  const [activeTab, setActiveTab] = useState<TabKey>('EXPLORER');
+  const [specs, setSpecs] = useState<CleanSpec[]>([]);
+  const [activeSpecId, setActiveSpecId] = useState<string>('');
+  const [importUrlInput, setImportUrlInput] = useState<string>('');
+
+  const [recipes, setRecipes] = useState<PrerequisiteRecipe[]>([]);
+  const [testCases, setTestCases] = useState<TestCase[]>([]);
+  const [runs, setRuns] = useState<TestRunRecord[]>([]);
+  const [activeRun, setActiveRun] = useState<TestRunRecord | null>(null);
+  const [activeResults, setActiveResults] = useState<TestResultRecord[]>([]);
+  const [baselines, setBaselines] = useState<BaselineRecord[]>([]);
+
+  const [studioOpFilter, setStudioOpFilter] = useState<string | undefined>(undefined);
+  const [running, setRunning] = useState(false);
+
+  // AI Settings Modal
+  const [showSettings, setShowSettings] = useState(false);
+  const [aiStatus, setAiStatus] = useState<{ hasApiKey: boolean; maskedKey: string; model: string }>({
+    hasApiKey: false,
+    maskedKey: '',
+    model: 'gemini-4-hydrogen',
+  });
+  const [apiKeyInput, setApiKeyInput] = useState('');
+  const [changingKey, setChangingKey] = useState(false);
+  const [modelInput, setModelInput] = useState('gemini-4-hydrogen');
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+
+  const toggleLanguage = (next: Lang) => {
+    setLang(next);
+    localStorage.setItem('api-test-lang', next);
+  };
+
+  const activeSpec = specs.find((s) => s.id === activeSpecId) ?? null;
+
+  const loadSpecData = useCallback(async (specId: string) => {
+    if (!specId) return;
+    const [rcpRes, tcRes, runRes, blRes] = await Promise.all([
+      api.listRecipes(specId),
+      api.listTests(specId),
+      api.listRuns(specId),
+      api.listBaselines(specId),
+    ]);
+    setRecipes(rcpRes.recipes);
+    setTestCases(tcRes.testCases);
+    setRuns(runRes.runs);
+    setBaselines(blRes.baselines);
+
+    if (runRes.runs.length > 0) {
+      const detail = await api.getRun(runRes.runs[0].id);
+      setActiveRun(detail.run);
+      setActiveResults(detail.results);
+    } else {
+      setActiveRun(null);
+      setActiveResults([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      const [specRes, cfgRes] = await Promise.all([api.listSpecs(), api.getSettings()]);
+      setSpecs(specRes.specs);
+      setAiStatus(cfgRes);
+      setModelInput('gemini-4-hydrogen');
+      if (specRes.specs.length > 0) {
+        setActiveSpecId(specRes.specs[0].id);
+        setImportUrlInput(specRes.specs[0].sourceUrl || '');
+      }
+    })();
+  }, []);
+
+  useEffect(() => {
+    if (activeSpecId) {
+      loadSpecData(activeSpecId);
+    }
+  }, [activeSpecId, loadSpecData]);
+
+  const openSettingsModal = async () => {
+    setSettingsError(null);
+    const fresh = await api.getSettings();
+    setAiStatus(fresh);
+    setModelInput('gemini-4-hydrogen');
+    setApiKeyInput('');
+    setChangingKey(!fresh.hasApiKey);
+    setShowSettings(true);
+  };
+
+  const handleExecuteSuite = async (
+    targetBaseUrl?: string,
+    operationIds?: string[],
+    testCaseIds?: string[],
+  ) => {
+    if (!activeSpec) return;
+    setRunning(true);
+    setActiveTab('DASHBOARD');
+    try {
+      const res = await api.runTests(activeSpec.id, {
+        targetBaseUrl: targetBaseUrl || activeSpec.baseUrl,
+        operationIds,
+        testCaseIds,
+      });
+      setRuns((prev) => [res.run, ...prev]);
+      setActiveRun(res.run);
+      setActiveResults(res.results);
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  const handleSelectRun = async (runId: string) => {
+    const detail = await api.getRun(runId);
+    setActiveRun(detail.run);
+    setActiveResults(detail.results);
+  };
+
+  const handleSaveAiSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSettingsError(null);
+    const trimmedKey = apiKeyInput.trim();
+
+    if ((!aiStatus.hasApiKey || changingKey) && !trimmedKey) {
+      setSettingsError(t.aiKeyRequiredError);
+      return;
+    }
+
+    try {
+      const updated = await api.saveSettings({
+        apiKey: changingKey ? trimmedKey : undefined,
+        model: modelInput,
+      });
+      setAiStatus(updated);
+      setApiKeyInput('');
+      setChangingKey(false);
+      setShowSettings(false);
+    } catch (err) {
+      setSettingsError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleClearAiKey = async () => {
+    setSettingsError(null);
+    const updated = await api.saveSettings({ clearKey: true, model: modelInput });
+    setAiStatus(updated);
+    setApiKeyInput('');
+    setChangingKey(true);
+  };
+
+  const tabs: Array<{ key: TabKey; label: string; badge?: string | number; icon: React.ReactNode }> = [
+    {
+      key: 'EXPLORER',
+      label: t.tabExplorer,
+      badge: activeSpec ? activeSpec.operations.length : undefined,
+      icon: <Compass className="w-4 h-4" />,
+    },
+    {
+      key: 'STUDIO',
+      label: t.tabStudio,
+      badge: testCases.length || undefined,
+      icon: <Sparkles className="w-4 h-4" />,
+    },
+    {
+      key: 'DASHBOARD',
+      label: t.tabDashboard,
+      badge: activeRun ? `${activeRun.passed}/${activeRun.total}` : undefined,
+      icon: <Activity className="w-4 h-4" />,
+    },
+    {
+      key: 'REGRESSION',
+      label: t.tabRegression,
+      badge: baselines.length || 'Part 2',
+      icon: <GitCompare className="w-4 h-4" />,
+    },
+  ];
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+      {/* Top Workbench Header */}
+      <header className="bg-slate-900 text-white border-b border-slate-800">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-md bg-blue-600 flex items-center justify-center font-bold text-sm">
+              AT
+            </div>
+            <div>
+              <h1 className="text-sm font-bold tracking-tight">{t.appTitle}</h1>
+              <div className="text-[11px] text-slate-400">{t.appSubtitle}</div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {specs.length > 0 && (
+              <select
+                aria-label="Active OpenAPI specification"
+                value={activeSpecId}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setActiveSpecId(nextId);
+                  const chosen = specs.find((s) => s.id === nextId);
+                  if (chosen?.sourceUrl) {
+                    setImportUrlInput(chosen.sourceUrl);
+                  }
+                }}
+                className="px-2.5 py-1.5 text-xs font-medium bg-slate-800 border border-slate-700 rounded-md text-slate-100"
+              >
+                {specs.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    [{s.versionLabel}] {s.title} ({s.operations.length} ops)
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {activeSpec && (
+              <span className="hidden md:inline-block px-2.5 py-1 text-xs font-mono bg-slate-800 border border-slate-700 rounded text-emerald-300">
+                {activeSpec.baseUrl}
+              </span>
+            )}
+
+            {/* EN / VI Bilingual Language Toggle */}
+            <div
+              role="group"
+              aria-label="Language switcher"
+              className="inline-flex items-center bg-slate-800 border border-slate-700 rounded-md p-0.5 text-xs"
+            >
+              <Globe className="w-3.5 h-3.5 text-slate-400 mx-1.5" />
+              <button
+                type="button"
+                onClick={() => toggleLanguage('en')}
+                className={`px-2 py-1 rounded font-semibold cursor-pointer ${
+                  lang === 'en' ? 'bg-blue-600 text-white' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleLanguage('vi')}
+                className={`px-2 py-1 rounded font-semibold cursor-pointer ${
+                  lang === 'vi' ? 'bg-blue-600 text-white' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                VI
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={openSettingsModal}
+              className={`px-3 py-1.5 text-xs font-medium border rounded-md flex items-center gap-1.5 cursor-pointer ${
+                aiStatus.hasApiKey
+                  ? 'bg-emerald-950/60 hover:bg-emerald-900/70 border-emerald-700 text-emerald-200'
+                  : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-100'
+              }`}
+            >
+              <Settings className="w-3.5 h-3.5" />
+              <span>
+                {aiStatus.hasApiKey
+                  ? `${t.aiActivePrefix} (${aiStatus.model})`
+                  : t.aiInactiveLabel}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* 4 Mandatory Module Navigation Tabs */}
+        <div className="max-w-7xl mx-auto px-4">
+          <nav role="tablist" aria-label="Platform modules" className="flex overflow-x-auto gap-1">
+            {tabs.map((tab) => {
+              const active = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  role="tab"
+                  type="button"
+                  aria-selected={active}
+                  onClick={() => setActiveTab(tab.key)}
+                  className={`px-4 py-2.5 text-xs font-semibold border-b-2 flex items-center gap-2 whitespace-nowrap transition-colors cursor-pointer ${
+                    active
+                      ? 'border-blue-400 text-white bg-slate-800/70'
+                      : 'border-transparent text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {tab.icon}
+                  <span>{tab.label}</span>
+                  {tab.badge !== undefined && (
+                    <span
+                      className={`px-1.5 py-0.5 text-[10px] rounded-full font-mono ${
+                        active ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300'
+                      }`}
+                    >
+                      {tab.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-5">
+        {activeTab === 'EXPLORER' && (
+          <ApiExplorer
+            lang={lang}
+            activeSpec={activeSpec}
+            recipes={recipes}
+            urlInput={importUrlInput}
+            onUrlInputChange={setImportUrlInput}
+            onSpecImported={(spec, newRecipes) => {
+              setSpecs((prev) => [spec, ...prev.filter((s) => s.id !== spec.id)]);
+              setActiveSpecId(spec.id);
+              setRecipes(newRecipes);
+              setImportUrlInput((prev) => prev.trim() || spec.sourceUrl || '');
+            }}
+            onSpecUpdated={(updated) => {
+              setSpecs((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+            }}
+            onRecipeUpdated={(updatedRecipe) => {
+              setRecipes((prev) =>
+                prev.map((r) => (r.id === updatedRecipe.id ? updatedRecipe : r)),
+              );
+              if (activeSpecId) {
+                api.listTests(activeSpecId).then((r) => setTestCases(r.testCases));
+              }
+            }}
+            onNavigateToStudio={(opId) => {
+              setStudioOpFilter(opId || 'ALL');
+              setActiveTab('STUDIO');
+            }}
+          />
+        )}
+
+        {activeTab === 'STUDIO' && (
+          <TestCaseStudio
+            lang={lang}
+            activeSpec={activeSpec}
+            testCases={testCases}
+            initialOperationFilter={studioOpFilter}
+            onTestsChanged={setTestCases}
+            onRecipesChanged={setRecipes}
+            onRunSubset={(ids) => handleExecuteSuite(activeSpec?.baseUrl, undefined, ids)}
+          />
+        )}
+
+        {activeTab === 'DASHBOARD' && (
+          <ExecutionDashboard
+            lang={lang}
+            activeSpec={activeSpec}
+            runs={runs}
+            activeRun={activeRun}
+            activeResults={activeResults}
+            running={running}
+            onExecuteSuite={(url, opIds) => handleExecuteSuite(url, opIds)}
+            onSelectRun={handleSelectRun}
+            onBaselineLocked={(bl) => setBaselines((prev) => [bl, ...prev])}
+          />
+        )}
+
+        {activeTab === 'REGRESSION' && <ChangeRegression lang={lang} baselines={baselines} />}
+      </main>
+
+      {/* AI Settings Dialog */}
+      {showSettings && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="ai-settings-title"
+          className="fixed inset-0 bg-slate-950/60 flex items-center justify-center p-4 z-50"
+        >
+          <div className="bg-white border border-slate-200 rounded-lg max-w-md w-full p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 id="ai-settings-title" className="text-sm font-bold text-slate-900">
+                {t.aiModalTitle}
+              </h2>
+              <button
+                type="button"
+                aria-label="Close AI settings"
+                onClick={() => setShowSettings(false)}
+                className="p-1 text-slate-500 hover:text-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Active Status Pill */}
+            <div
+              className={`text-xs px-3 py-2 rounded-md border flex items-center gap-2 ${
+                aiStatus.hasApiKey
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  : 'bg-amber-50 border-amber-200 text-amber-900'
+              }`}
+            >
+              {aiStatus.hasApiKey ? (
+                <>
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>
+                    <strong>{t.aiKeyActiveBadge}</strong> ({aiStatus.maskedKey})
+                  </span>
+                </>
+              ) : (
+                <>
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span>{t.aiKeyNoneBadge}</span>
+                </>
+              )}
+            </div>
+
+            <form onSubmit={handleSaveAiSettings} className="space-y-3">
+              <div>
+                <label htmlFor="gemini-model" className="block text-xs font-semibold text-slate-700 mb-1">
+                  {t.aiModelLabel} (<code>@google/genai</code>)
+                </label>
+                <select
+                  id="gemini-model"
+                  value={modelInput}
+                  onChange={(e) => setModelInput(e.target.value)}
+                  className="w-full px-3 py-1.5 text-xs font-mono border border-slate-300 rounded bg-white"
+                >
+                  <option value="gemini-4-hydrogen">gemini-4-hydrogen (Recommended Fast Balanced)</option>
+                </select>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label htmlFor="gemini-key" className="block text-xs font-semibold text-slate-700">
+                    {t.aiKeyLabel}
+                  </label>
+                  {aiStatus.hasApiKey && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setChangingKey((v) => !v);
+                        setApiKeyInput('');
+                        setSettingsError(null);
+                      }}
+                      className="text-xs text-blue-600 hover:underline font-medium flex items-center gap-1 cursor-pointer"
+                    >
+                      <KeyRound className="w-3 h-3" />
+                      {changingKey ? t.aiCancelChangeBtn : t.aiChangeKeyBtn}
+                    </button>
+                  )}
+                </div>
+
+                {aiStatus.hasApiKey && !changingKey ? (
+                  <input
+                    id="gemini-key"
+                    type="text"
+                    readOnly
+                    value={`•••••••••••••••••••• (${aiStatus.maskedKey})`}
+                    className="w-full px-3 py-1.5 text-xs font-mono border border-emerald-300 bg-emerald-50/40 text-slate-700 rounded select-none"
+                  />
+                ) : (
+                  <input
+                    id="gemini-key"
+                    type="password"
+                    autoComplete="off"
+                    value={apiKeyInput}
+                    onChange={(e) => {
+                      setApiKeyInput(e.target.value);
+                      if (settingsError) setSettingsError(null);
+                    }}
+                    placeholder="AIzaSy..."
+                    className="w-full px-3 py-1.5 text-xs font-mono border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                )}
+
+                <p className="text-[11px] text-slate-500 mt-1">{t.aiKeyHint}</p>
+              </div>
+
+              {settingsError && (
+                <div
+                  role="alert"
+                  className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded px-3 py-2"
+                >
+                  {settingsError}
+                </div>
+              )}
+
+              <div className="flex items-center justify-between pt-2">
+                {aiStatus.hasApiKey ? (
+                  <button
+                    type="button"
+                    onClick={handleClearAiKey}
+                    className="text-xs text-rose-600 hover:underline font-medium cursor-pointer"
+                  >
+                    {t.aiClearKeyBtn}
+                  </button>
+                ) : (
+                  <span />
+                )}
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowSettings(false)}
+                    className="px-3 py-1.5 text-xs border border-slate-300 rounded hover:bg-slate-50 cursor-pointer"
+                  >
+                    {t.cancel}
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-3.5 py-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded cursor-pointer"
+                  >
+                    {t.saveConfig}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

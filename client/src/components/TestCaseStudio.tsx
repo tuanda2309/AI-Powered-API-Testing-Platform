@@ -1,0 +1,772 @@
+import React, { useState, useEffect } from 'react';
+import {
+  Sparkles,
+  Plus,
+  Download,
+  Upload,
+  Trash2,
+  Save,
+  Play,
+  Layers,
+} from 'lucide-react';
+import { api, type CleanSpec } from '../api';
+import { dict, type Lang } from '../i18n';
+import type {
+  AssertionType,
+  HttpMethod,
+  PrerequisiteRecipe,
+  TestAssertion,
+  TestCase,
+  TestCategory,
+} from '../../../shared/types';
+
+const CAT_BADGES: Record<TestCategory, string> = {
+  POSITIVE: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+  NEGATIVE: 'bg-rose-100 text-rose-800 border-rose-200',
+  BOUNDARY: 'bg-amber-100 text-amber-800 border-amber-200',
+  STATEFUL: 'bg-sky-100 text-sky-800 border-sky-200',
+  SECURITY: 'bg-orange-100 text-orange-900 border-orange-300',
+};
+
+const ASSERTION_TYPES: AssertionType[] = [
+  'STATUS_CODE',
+  'STATUS_IN',
+  'JSON_PATH_EXISTS',
+  'JSON_PATH_EQUALS',
+  'JSON_PATH_NOT_EMPTY',
+  'JSON_PATH_TYPE',
+  'JSON_PATH_GT',
+  'JSON_PATH_GTE',
+  'RESPONSE_TIME_MS_LT',
+];
+
+interface Props {
+  lang: Lang;
+  activeSpec: CleanSpec | null;
+  testCases: TestCase[];
+  initialOperationFilter?: string;
+  onTestsChanged: (tests: TestCase[]) => void;
+  onRecipesChanged?: (recipes: PrerequisiteRecipe[]) => void;
+  onRunSubset: (testCaseIds: string[]) => void;
+}
+
+export function TestCaseStudio({
+  lang,
+  activeSpec,
+  testCases,
+  initialOperationFilter,
+  onTestsChanged,
+  onRecipesChanged,
+  onRunSubset,
+}: Props) {
+  const t = dict[lang];
+  const [genMode, setGenMode] = useState<'HYBRID' | 'SCHEMA_ONLY' | 'AI_ONLY'>('HYBRID');
+  const [preserveExistingAi, setPreserveExistingAi] = useState<boolean>(false);
+  const [opScope, setOpScope] = useState<string>('ALL');
+  const [catFilter, setCatFilter] = useState<'ALL' | TestCategory>('ALL');
+  const [search, setSearch] = useState('');
+  const [generating, setGenerating] = useState(false);
+  const [banner, setBanner] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [editorMode, setEditorMode] = useState<'FORM' | 'JSON'>('FORM');
+
+  // Form editor state
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [category, setCategory] = useState<TestCategory>('POSITIVE');
+  const [useRecipeSetup, setUseRecipeSetup] = useState(true);
+  const [reqMethod, setReqMethod] = useState<HttpMethod>('GET');
+  const [reqPath, setReqPath] = useState('');
+  const [reqBodyStr, setReqBodyStr] = useState('');
+  const [assertions, setAssertions] = useState<TestAssertion[]>([]);
+  const [rawJsonStr, setRawJsonStr] = useState('');
+
+  useEffect(() => {
+    if (initialOperationFilter) {
+      setOpScope(initialOperationFilter);
+    }
+  }, [initialOperationFilter]);
+
+  useEffect(() => {
+    if (testCases.length > 0 && (!selectedId || !testCases.some((t) => t.id === selectedId))) {
+      setSelectedId(testCases[0].id);
+    }
+  }, [testCases, selectedId]);
+
+  const selectedTest = testCases.find((t) => t.id === selectedId) ?? null;
+
+  useEffect(() => {
+    if (selectedTest) {
+      setTitle(selectedTest.title);
+      setDescription(selectedTest.description);
+      setCategory(selectedTest.category);
+      setUseRecipeSetup(selectedTest.useRecipeSetup);
+      setReqMethod(selectedTest.request.method);
+      setReqPath(selectedTest.request.path);
+      setReqBodyStr(
+        selectedTest.request.body !== undefined
+          ? JSON.stringify(selectedTest.request.body, null, 2)
+          : '',
+      );
+      setAssertions(selectedTest.assertions);
+      setRawJsonStr(JSON.stringify(selectedTest, null, 2));
+    }
+  }, [selectedTest?.id, selectedTest?.updatedAt]);
+
+  if (!activeSpec) {
+    return (
+      <div className="bg-white border border-slate-200 rounded-lg p-12 text-center text-sm text-slate-600">
+        {t.studioNeedSpec}
+      </div>
+    );
+  }
+
+  const handleGenerate = async () => {
+    const hasExistingAi = testCases.some((tc) => tc.source === 'AI' || tc.source === 'HYBRID');
+    if (hasExistingAi && !preserveExistingAi) {
+      if (!window.confirm(t.overwriteConfirm)) {
+        return;
+      }
+    }
+    setGenerating(true);
+    setError(null);
+    setBanner(null);
+    try {
+      const res = await api.generateTests(activeSpec.id, {
+        mode: genMode,
+        operationIds: opScope === 'ALL' ? undefined : [opScope],
+        preserveExistingAi,
+      });
+      onTestsChanged(res.testCases);
+      if (res.recipes && onRecipesChanged) {
+        onRecipesChanged(res.recipes);
+      }
+      setBanner(res.aiNote || `Generated ${res.testCases.length} test cases.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const handleCreateManual = async () => {
+    setError(null);
+    const op =
+      activeSpec.operations.find((o) => o.operationId === opScope) || activeSpec.operations[0];
+    try {
+      const res = await api.createTest(activeSpec.id, {
+        operationId: op?.operationId || 'customOp',
+        title: `Manual Test — ${op?.summary || 'Endpoint'}`,
+        description: 'Custom manually authored contract test case.',
+        category: 'POSITIVE',
+        useRecipeSetup: true,
+        request: {
+          method: op?.method || 'GET',
+          path: (op?.path || '/').replace(/\{([^}]+)\}/g, '{{$1}}'),
+        },
+        assertions: [
+          {
+            id: `asrt_${Date.now()}`,
+            type: 'STATUS_CODE',
+            expected: op?.responseStatuses.includes('201') ? 201 : 200,
+            description: 'Expected success HTTP status',
+          },
+        ],
+      });
+      const next = [...testCases, res.testCase];
+      onTestsChanged(next);
+      setSelectedId(res.testCase.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleToggleEnabled = async (tc: TestCase) => {
+    const res = await api.updateTest(tc.id, { enabled: !tc.enabled });
+    onTestsChanged(testCases.map((item) => (item.id === tc.id ? res.testCase : item)));
+  };
+
+  const handleDeleteTest = async (id: string) => {
+    await api.deleteTest(id);
+    onTestsChanged(testCases.filter((t) => t.id !== id));
+  };
+
+  const handleSaveForm = async () => {
+    if (!selectedTest) return;
+    setError(null);
+    setBanner(null);
+    try {
+      let parsedBody: unknown = undefined;
+      if (reqBodyStr.trim()) {
+        parsedBody = JSON.parse(reqBodyStr);
+      }
+      const res = await api.updateTest(selectedTest.id, {
+        title,
+        description,
+        category,
+        useRecipeSetup,
+        request: {
+          ...selectedTest.request,
+          method: reqMethod,
+          path: reqPath,
+          body: parsedBody,
+        },
+        assertions,
+      });
+      onTestsChanged(testCases.map((t) => (t.id === selectedTest.id ? res.testCase : t)));
+      setBanner(`Saved changes to ${res.testCase.stableId} and recomputed 3-Zone Dependency Footprint.`);
+    } catch (err) {
+      setError(`Failed to save test case: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  const handleSaveRawJson = async () => {
+    if (!selectedTest) return;
+    setError(null);
+    setBanner(null);
+    try {
+      const parsed = JSON.parse(rawJsonStr) as Partial<TestCase>;
+      const res = await api.updateTest(selectedTest.id, parsed);
+      onTestsChanged(testCases.map((t) => (t.id === selectedTest.id ? res.testCase : t)));
+      setBanner(`Saved raw JSON for ${res.testCase.stableId}.`);
+    } catch (err) {
+      setError(`Invalid JSON: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  const handleImportJsonFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError(null);
+    try {
+      const raw = JSON.parse(await file.text()) as { testCases?: TestCase[] } | TestCase[];
+      const incoming = Array.isArray(raw) ? raw : raw.testCases || [];
+      const res = await api.importTestsJson(activeSpec.id, incoming);
+      onTestsChanged(res.testCases);
+      setBanner(`Merged ${res.importedCount} test cases by stableId.`);
+    } catch (err) {
+      setError(`JSON import failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  const filteredTests = testCases.filter((tc) => {
+    if (opScope !== 'ALL' && tc.operationId !== opScope) return false;
+    if (catFilter !== 'ALL' && tc.category !== catFilter) return false;
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    return (
+      tc.stableId.toLowerCase().includes(q) ||
+      tc.title.toLowerCase().includes(q) ||
+      tc.operationId.toLowerCase().includes(q)
+    );
+  });
+
+  const updateAssertion = (idx: number, patch: Partial<TestAssertion>) => {
+    setAssertions((prev) => prev.map((a, i) => (i === idx ? { ...a, ...patch } : a)));
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Studio Action Toolbar */}
+      <section className="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Target operation scope"
+              value={opScope}
+              onChange={(e) => setOpScope(e.target.value)}
+              className="px-2.5 py-1.5 text-xs font-medium border border-slate-300 rounded-md bg-white"
+            >
+              <option value="ALL">{t.allOperations} ({activeSpec.operations.length})</option>
+              {activeSpec.operations.map((op) => (
+                <option key={op.operationId} value={op.operationId}>
+                  {op.method} {op.path} ({op.operationId})
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Generation engine mode"
+              value={genMode}
+              onChange={(e) => setGenMode(e.target.value as typeof genMode)}
+              className="px-2.5 py-1.5 text-xs font-medium border border-slate-300 rounded-md bg-white"
+            >
+              <option value="HYBRID">{t.modeHybrid}</option>
+              <option value="SCHEMA_ONLY">{t.modeSchema}</option>
+              <option value="AI_ONLY">{t.modeAi}</option>
+            </select>
+
+            {genMode !== 'SCHEMA_ONLY' && (
+              <label className="inline-flex items-center gap-1.5 px-2 py-1 text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-md cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={preserveExistingAi}
+                  onChange={(e) => setPreserveExistingAi(e.target.checked)}
+                  className="rounded border-slate-300"
+                />
+                <span>{t.keepAiTestsLabel}</span>
+              </label>
+            )}
+
+            <button
+              type="button"
+              disabled={generating}
+              onClick={handleGenerate}
+              className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold rounded-md flex items-center gap-1.5 cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              {generating ? t.generatingBtn : t.generateBtn}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCreateManual}
+              className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-medium rounded-md flex items-center gap-1 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              {t.newTestBtn}
+            </button>
+          </div>
+
+          {/* Git Collaboration Export / Import */}
+          <div className="flex items-center gap-2">
+            <a
+              href={`/api/specs/${activeSpec.id}/tests/export`}
+              className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium rounded-md flex items-center gap-1.5"
+            >
+              <Download className="w-3.5 h-3.5" />
+              {t.exportSuiteJson}
+            </a>
+            <label className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium rounded-md flex items-center gap-1.5 cursor-pointer">
+              <Upload className="w-3.5 h-3.5" />
+              <span>{t.importSuiteJson}</span>
+              <input
+                type="file"
+                accept=".json"
+                onChange={handleImportJsonFile}
+                className="sr-only"
+              />
+            </label>
+          </div>
+        </div>
+
+        <div className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded px-2.5 py-1.5">
+          {genMode === 'SCHEMA_ONLY' ? t.modeHintSchema : t.modeHintAi}
+        </div>
+
+        {banner && (
+          <div className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded px-3 py-2">
+            {banner}
+          </div>
+        )}
+        {error && (
+          <div role="alert" className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded px-3 py-2">
+            {error}
+          </div>
+        )}
+      </section>
+
+      {testCases.length === 0 ? (
+        <div className="bg-white border border-slate-200 rounded-lg p-12 text-center">
+          <Sparkles className="w-9 h-9 text-slate-400 mx-auto mb-2" />
+          <h3 className="text-sm font-semibold text-slate-900">{t.noTestsTitle}</h3>
+          <p className="text-xs text-slate-500 mt-1">{t.noTestsDesc}</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          {/* Left Test Catalog */}
+          <aside className="lg:col-span-5 bg-white border border-slate-200 rounded-lg flex flex-col overflow-hidden">
+            <div className="p-3 border-b border-slate-200 bg-slate-50 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-600">
+                  {t.testCatalog} ({filteredTests.length}/{testCases.length})
+                </span>
+                {filteredTests.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onRunSubset(filteredTests.map((t) => t.id))}
+                    className="px-2.5 py-1 text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded flex items-center gap-1 cursor-pointer"
+                  >
+                    <Play className="w-3 h-3" />
+                    {t.runShown} ({filteredTests.length})
+                  </button>
+                )}
+              </div>
+
+              <input
+                type="search"
+                aria-label="Search test cases"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t.searchTestsPlaceholder}
+                className="w-full px-2.5 py-1 text-xs border border-slate-300 rounded bg-white"
+              />
+
+              <div className="flex flex-wrap gap-1">
+                {(['ALL', 'POSITIVE', 'NEGATIVE', 'BOUNDARY', 'STATEFUL', 'SECURITY'] as const).map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setCatFilter(cat)}
+                    className={`px-2 py-0.5 text-[11px] font-semibold rounded cursor-pointer ${
+                      catFilter === cat
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <ul role="list" className="divide-y divide-slate-100 max-h-[680px] overflow-y-auto">
+              {filteredTests.map((tc) => {
+                const isSelected = tc.id === selectedId;
+                return (
+                  <li
+                    key={tc.id}
+                    className={`px-3 py-2.5 flex items-start gap-2.5 ${
+                      isSelected ? 'bg-blue-50/80 border-l-4 border-blue-600' : 'hover:bg-slate-50'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      aria-label={`Enable ${tc.stableId}`}
+                      checked={tc.enabled}
+                      onChange={() => handleToggleEnabled(tc)}
+                      className="mt-1 cursor-pointer"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setSelectedId(tc.id)}
+                      className="flex-1 text-left min-w-0 cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <code className="text-[11px] font-bold text-blue-800">{tc.stableId}</code>
+                        <span
+                          className={`px-1.5 py-0.5 text-[10px] font-bold rounded border ${CAT_BADGES[tc.category]}`}
+                        >
+                          {tc.category}
+                        </span>
+                      </div>
+                      <div className="text-xs font-medium text-slate-900 mt-0.5 truncate">
+                        {tc.title}
+                      </div>
+                      <div className="text-[11px] font-mono text-slate-500 mt-0.5">
+                        {tc.request.method} {tc.request.path}
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </aside>
+
+          {/* Right Visual Form + Raw JSON Editor */}
+          <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-4 space-y-4">
+            {selectedTest && (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <code className="text-xs font-bold bg-slate-100 px-2 py-0.5 rounded text-slate-900">
+                        {selectedTest.stableId}
+                      </code>
+                      <span className="text-xs font-mono text-slate-500">
+                        Source: {selectedTest.source} • Variant: {selectedTest.variant}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <div className="inline-flex rounded border border-slate-200 p-0.5 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setEditorMode('FORM')}
+                        className={`px-2.5 py-1 rounded cursor-pointer ${
+                          editorMode === 'FORM' ? 'bg-slate-900 text-white font-medium' : 'text-slate-600'
+                        }`}
+                      >
+                        {t.visualForm}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditorMode('JSON')}
+                        className={`px-2.5 py-1 rounded cursor-pointer ${
+                          editorMode === 'JSON' ? 'bg-slate-900 text-white font-medium' : 'text-slate-600'
+                        }`}
+                      >
+                        {t.rawJsonEditor}
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => onRunSubset([selectedTest.id])}
+                      className="px-2.5 py-1 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded flex items-center gap-1 cursor-pointer"
+                    >
+                      <Play className="w-3.5 h-3.5" />
+                      {t.runTestBtn}
+                    </button>
+
+                    <button
+                      type="button"
+                      aria-label="Delete test case"
+                      onClick={() => handleDeleteTest(selectedTest.id)}
+                      className="p-1.5 text-rose-600 hover:bg-rose-50 rounded cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {editorMode === 'JSON' ? (
+                  <div className="space-y-3">
+                    <textarea
+                      rows={22}
+                      aria-label="Test Case Raw JSON"
+                      value={rawJsonStr}
+                      onChange={(e) => setRawJsonStr(e.target.value)}
+                      className="w-full p-3 text-xs font-mono bg-slate-900 text-slate-100 rounded-md"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleSaveRawJson}
+                      className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-md flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      {t.saveRawJson}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-3.5">
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                      <div className="md:col-span-8">
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                          {t.testTitleLabel}
+                        </label>
+                        <input
+                          type="text"
+                          value={title}
+                          onChange={(e) => setTitle(e.target.value)}
+                          className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded"
+                        />
+                      </div>
+                      <div className="md:col-span-4">
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                          {t.categoryLabel}
+                        </label>
+                        <select
+                          value={category}
+                          onChange={(e) => setCategory(e.target.value as TestCategory)}
+                          className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white"
+                        >
+                          <option value="POSITIVE">POSITIVE</option>
+                          <option value="NEGATIVE">NEGATIVE</option>
+                          <option value="BOUNDARY">BOUNDARY</option>
+                          <option value="STATEFUL">STATEFUL</option>
+                          <option value="SECURITY">SECURITY</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                        {t.intentDescLabel}
+                      </label>
+                      <input
+                        type="text"
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded px-3 py-2">
+                      <input
+                        id="use-recipe"
+                        type="checkbox"
+                        checked={useRecipeSetup}
+                        onChange={(e) => setUseRecipeSetup(e.target.checked)}
+                      />
+                      <label htmlFor="use-recipe" className="text-xs text-slate-700">
+                        {t.inheritRecipeLabel} ({selectedTest.setupSteps.length})
+                      </label>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-2">
+                      <div className="md:col-span-3">
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                          {t.httpMethodLabel}
+                        </label>
+                        <select
+                          value={reqMethod}
+                          onChange={(e) => setReqMethod(e.target.value as HttpMethod)}
+                          className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded bg-white"
+                        >
+                          {['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => (
+                            <option key={m} value={m}>{m}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="md:col-span-9">
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                          {t.templatedPathLabel} (<code>{'{{customerId}}'}</code>, <code>{'{{$randomUuid}}'}</code>)
+                        </label>
+                        <input
+                          type="text"
+                          value={reqPath}
+                          onChange={(e) => setReqPath(e.target.value)}
+                          className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                        {t.requestBodyLabel}
+                      </label>
+                      <textarea
+                        rows={4}
+                        value={reqBodyStr}
+                        onChange={(e) => setReqBodyStr(e.target.value)}
+                        placeholder='{ "quantity": 2 }'
+                        className="w-full p-2.5 text-xs font-mono border border-slate-300 rounded"
+                      />
+                    </div>
+
+                    {/* Assertions Editor */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-600">
+                          {t.assertionsHeading} ({assertions.length})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setAssertions((prev) => [
+                              ...prev,
+                              {
+                                id: `asrt_${Date.now()}`,
+                                type: 'JSON_PATH_EXISTS',
+                                target: '$.id',
+                                description: 'Field exists',
+                              },
+                            ])
+                          }
+                          className="text-xs text-blue-600 hover:underline font-medium cursor-pointer"
+                        >
+                          {t.addAssertion}
+                        </button>
+                      </div>
+
+                      {assertions.map((a, idx) => (
+                        <div
+                          key={a.id}
+                          className="grid grid-cols-1 md:grid-cols-12 gap-1.5 items-center bg-slate-50 border border-slate-200 rounded p-2"
+                        >
+                          <select
+                            aria-label="Assertion type"
+                            value={a.type}
+                            onChange={(e) => updateAssertion(idx, { type: e.target.value as AssertionType })}
+                            className="md:col-span-4 px-2 py-1 text-xs font-mono border border-slate-300 rounded bg-white"
+                          >
+                            {ASSERTION_TYPES.map((t) => (
+                              <option key={t} value={t}>{t}</option>
+                            ))}
+                          </select>
+                          <input
+                            type="text"
+                            placeholder="JSONPath (e.g. $.status)"
+                            value={a.target ?? ''}
+                            onChange={(e) => updateAssertion(idx, { target: e.target.value || undefined })}
+                            className="md:col-span-3 px-2 py-1 text-xs font-mono border border-slate-300 rounded bg-white"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Expected value"
+                            value={
+                              typeof a.expected === 'object'
+                                ? JSON.stringify(a.expected)
+                                : String(a.expected ?? '')
+                            }
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              let parsed: unknown = raw;
+                              if (/^-?\d+(\.\d+)?$/.test(raw)) parsed = Number(raw);
+                              else if (raw.startsWith('[') || raw.startsWith('{')) {
+                                try {
+                                  parsed = JSON.parse(raw);
+                                } catch {
+                                  parsed = raw;
+                                }
+                              }
+                              updateAssertion(idx, { expected: parsed });
+                            }}
+                            className="md:col-span-4 px-2 py-1 text-xs font-mono border border-slate-300 rounded bg-white"
+                          />
+                          <button
+                            type="button"
+                            aria-label="Remove assertion"
+                            onClick={() => setAssertions((prev) => prev.filter((_, i) => i !== idx))}
+                            className="md:col-span-1 text-rose-600 hover:bg-rose-100 p-1 rounded flex justify-center cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* 3-Zone Dependency Footprint Inspector */}
+                    <div className="bg-slate-50 border border-slate-200 rounded-md p-3 space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
+                        <Layers className="w-3.5 h-3.5 text-blue-600" />
+                        <span>{t.footprintHeading}</span>
+                      </div>
+                      <div className="text-[11px] font-mono text-slate-700 space-y-1">
+                        <div>
+                          <strong className="text-blue-800">{t.fpTarget}</strong>{' '}
+                          {selectedTest.dependencyFootprint.targetTouchpoints.operationId} • fields=[
+                          {selectedTest.dependencyFootprint.targetTouchpoints.sentFields.join(', ')}] • asserted=[
+                          {(selectedTest.dependencyFootprint.targetTouchpoints.assertedResponseFields || []).join(', ')}]
+                        </div>
+                        <div>
+                          <strong className="text-amber-800">{t.fpSetup}</strong>{' '}
+                          {selectedTest.dependencyFootprint.setupTouchpoints.length === 0
+                            ? 'none'
+                            : selectedTest.dependencyFootprint.setupTouchpoints
+                                .map((s) => `${s.operationId}(${s.sentFields.join(',')})`)
+                                .join(' -> ')}
+                        </div>
+                        <div>
+                          <strong className="text-slate-600">{t.fpTeardown}</strong>{' '}
+                          {selectedTest.dependencyFootprint.teardownTouchpoints.length === 0
+                            ? 'none'
+                            : selectedTest.dependencyFootprint.teardownTouchpoints
+                                .map((s) => s.operationId)
+                                .join(', ')}
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleSaveForm}
+                      className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-md flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      {t.saveTestCase}
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

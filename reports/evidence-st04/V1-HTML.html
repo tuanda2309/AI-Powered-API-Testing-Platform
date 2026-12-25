@@ -1,0 +1,3033 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>API Testing Evidence Report — Mini Shop API Lab (V1)</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding: 28px; font-size: 13.5px; }
+    .wrap { max-width: 1180px; margin: 0 auto; }
+    .header { background: #0f172a; color: #fff; padding: 24px 28px; border-radius: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; }
+    .header h1 { margin: 0 0 6px; font-size: 21px; }
+    .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 20px; }
+    .kpi { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; }
+    .kpi .lbl { font-size: 11.5px; text-transform: uppercase; color: #64748b; font-weight: 700; }
+    .kpi .val { font-size: 22px; font-weight: 800; margin-top: 4px; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px 20px; margin-bottom: 20px; }
+    .card h2 { margin: 0 0 12px; font-size: 16px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #e2e8f0; padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { background: #f1f5f9; font-size: 12px; text-transform: uppercase; color: #334155; }
+    .detail-row td { background: #f8fafc; padding: 6px 12px; }
+    details summary { cursor: pointer; font-size: 12px; font-weight: 600; color: #1d4ed8; }
+    .evidence-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 10px; border-radius: 6px; font-size: 11.5px; overflow-x: auto; max-height: 220px; }
+    code { background: #f1f5f9; padding: 1px 5px; border-radius: 4px; font-family: Consolas, monospace; font-size: 12px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: 11px; }
+    .b-pass { background: #d1fae5; color: #047857; }
+    .b-fail { background: #fee2e2; color: #b91c1c; }
+    .b-setup { background: #fef3c7; color: #b45309; }
+    .cat { font-size: 11px; font-weight: 700; color: #334155; background: #e2e8f0; padding: 2px 6px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div>
+        <h1>AI-Powered API Testing Platform — Live Execution Evidence</h1>
+        <div style="color:#cbd5e1;font-size:13px;">
+          Spec: <strong>Mini Shop API Lab (V1)</strong> &bull;
+          Target Backend: <strong>https://minishop.ivshcm.com</strong> &bull;
+          Run ID: <code>run_f4e746d2-9</code> &bull;
+          Executed: 2026-12-12T03:50:46.085Z
+        </div>
+      </div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="lbl">Total Tests</div><div class="val">55</div></div>
+      <div class="kpi"><div class="lbl">Passed</div><div class="val" style="color:#047857;">55 (100%)</div></div>
+      <div class="kpi"><div class="lbl">Failed / Setup Err</div><div class="val" style="color:#b91c1c;">0 / 0</div></div>
+      <div class="kpi"><div class="lbl">Executable Rate</div><div class="val" style="color:#1d4ed8;">100%</div></div>
+      <div class="kpi"><div class="lbl">Operation Coverage</div><div class="val" style="color:#047857;">10/10 (100%)</div></div>
+    </div>
+
+    <div class="card">
+      <h2>API Operation Coverage &amp; Observed HTTP Statuses (200, 201, 404, 409, 422)</h2>
+      <table>
+        <thead>
+          <tr><th>Method</th><th>Path</th><th>Operation ID</th><th>Tests</th><th>PASS</th><th>FAIL</th><th>SETUP_ERROR</th><th>Observed HTTP Codes</th></tr>
+        </thead>
+        <tbody>
+      <tr>
+        <td><code>GET</code></td>
+        <td><code>/api/v1/products</code></td>
+        <td><code>listProducts</code></td>
+        <td>3</td>
+        <td style="color:#047857;font-weight:700;">3</td>
+        <td style="color:#b91c1c;font-weight:700;">0</td>
+        <td style="color:#b45309;font-weight:700;">0</td>
+        <td><code>200, 422</code></td>
+      </tr>
+
+      <tr>
+        <td><code>GET</code></td>
+        <td><code>/api/v1/products/{productId}</code></td>
+        <td><code>getProduct</code></td>
+        <td>4</td>
+        <td style="color:#047857;font-weight:700;">4</td>
+        <td style="color:#b91c1c;font-weight:700;">0</td>
+        <td style="color:#b45309;font-weight:700;">0</td>
+        <td><code>200, 404, 422</code></td>
+      </tr>
+
+      <tr>
+        <td><code>POST</code></td>
+        <td><code>/api/v1/customers</code></td>
+        <td><code>createCustomer</code></td>
+        <td>9</td>
+        <td style="color:#047857;font-weight:700;">9</td>
+        <td style="color:#b91c1c;font-weight:700;">0</td>
+        <td style="color:#b45309;font-weight:700;">0</td>
+        <td><code>201, 409, 422</code></td>
+      </tr>
+
+      <tr>
+        <td><code>GET</code></td>
+        <td><code>/api/v1/customers/{customerId}</code></td>
+        <td><code>getCustomer</code></td>
+        <td>4</td>
+        <td style="color:#047857;font-weight:700;">4</td>
+        <td style="color:#b91c1c;font-weight:700;">0</td>
+        <td style="color:#b45309;font-weight:700;">0</td>
+        <td><code>200, 404, 422</code></td>
+      </tr>
+
+      <tr>
+        <td><code>POST</code></td>
+        <td><code>/api/v1/carts</code></td>
+        <td><code>createCart</code></td>
+        <td>5</td>
+        <td style="color:#047857;font-weight:700;">5</td>
+        <td style="color:#b91c1c;font-weight:700;">0</td>
+        <td style="color:#b45309;font-weight:700;">0</td>
+        <td><code>201, 404, 422</code></td>
+      </tr>
+
+      <tr>
+        <td><code>GET</code></td>
+        <td><code>/api/v1/carts/{cartId}</code></td>
+        <td><code>getCart</code></td>
+        <td>4</td>
+        <td style="color:#047857;font-weight:700;">4</td>
+        <td style="color:#b91c1c;font-weight:700;">0</td>
+        <td style="color:#b45309;font-weight:700;">0</td>
+        <td><code>200, 404, 422</code></td>
+      </tr>
+
+      <tr>
+        <td><code>PUT</code></td>
+        <td><code>/api/v1/carts/{cartId}/items/{productId}</code></td>
+        <td><code>setCartItem</code></td>
+        <td>11</td>
+        <td style="color:#047857;font-weight:700;">11</td>
+        <td style="color:#b91c1c;font-weight:700;">0</td>
+        <td style="color:#b45309;font-weight:700;">0</td>
+        <td><code>200, 404, 422</code></td>
+      </tr>
+
+      <tr>
+        <td><code>POST</code></td>
+        <td><code>/api/v1/orders</code></td>
+        <td><code>createOrder</code></td>
+        <td>6</td>
+        <td style="color:#047857;font-weight:700;">6</td>
+        <td style="color:#b91c1c;font-weight:700;">0</td>
+        <td style="color:#b45309;font-weight:700;">0</td>
+        <td><code>201, 404, 409, 422</code></td>
+      </tr>
+
+      <tr>
+        <td><code>GET</code></td>
+        <td><code>/api/v1/orders/{orderId}</code></td>
+        <td><code>getOrder</code></td>
+        <td>4</td>
+        <td style="color:#047857;font-weight:700;">4</td>
+        <td style="color:#b91c1c;font-weight:700;">0</td>
+        <td style="color:#b45309;font-weight:700;">0</td>
+        <td><code>200, 404, 422</code></td>
+      </tr>
+
+      <tr>
+        <td><code>POST</code></td>
+        <td><code>/api/v1/orders/{orderId}/cancel</code></td>
+        <td><code>cancelOrder</code></td>
+        <td>5</td>
+        <td style="color:#047857;font-weight:700;">5</td>
+        <td style="color:#b91c1c;font-weight:700;">0</td>
+        <td style="color:#b45309;font-weight:700;">0</td>
+        <td><code>200, 404, 409, 422</code></td>
+      </tr></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Detailed Test Case Results &amp; Request/Response Evidence</h2>
+      <table>
+        <thead>
+          <tr><th>Stable ID</th><th>Operation</th><th>Category</th><th>Test Title</th><th>Verdict</th><th>HTTP</th><th>Latency</th></tr>
+        </thead>
+        <tbody>
+      <tr>
+        <td><code>TC-cancelOrder-NEG-001</code></td>
+        <td><code>cancelOrder</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Cancel Order — Malformed Path UUID &quot;orderId&quot;</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>300.2 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/orders/invalid-uuid-format/cancel&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;path&quot;,
+          &quot;orderId&quot;
+        ],
+        &quot;message&quot;: &quot;Input should be a valid UUID, invalid character: found `i` at 0&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-cancelOrder-NEG-002</code></td>
+        <td><code>cancelOrder</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Cancel Order — Non-existent &quot;orderId&quot; Returns 404</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>404</code></td>
+        <td>299.59 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/orders/3763ed5e-f0d4-45a1-8359-6686053a2dd0/cancel&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 404):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;ORDER_NOT_FOUND&quot;,
+    &quot;message&quot;: &quot;Order was not found.&quot;,
+    &quot;details&quot;: []
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Returns HTTP 404 Not Found <span style="color:#64748b;">(HTTP status matched 404)</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-cancelOrder-NEG-003</code></td>
+        <td><code>cancelOrder</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Cancel Order — Repeat Cancellation State Conflict (409)</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>409</code></td>
+        <td>2667.68 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (6):</strong>
+                <div><code>POST https://minishop.ivshcm.com/api/v1/customers</code> &rarr; <strong>201</strong> (313.52ms)</div><div><code>POST https://minishop.ivshcm.com/api/v1/carts</code> &rarr; <strong>201</strong> (552.88ms)</div><div><code>GET https://minishop.ivshcm.com/api/v1/products</code> &rarr; <strong>200</strong> (291.21ms)</div><div><code>PUT https://minishop.ivshcm.com/api/v1/carts/7a4e1860-c64d-4304-9d46-214b297182ec/items/00000000-0000-4000-8000-000000000104</code> &rarr; <strong>200</strong> (311.04ms)</div><div><code>POST https://minishop.ivshcm.com/api/v1/orders</code> &rarr; <strong>201</strong> (323.49ms)</div><div><code>POST https://minishop.ivshcm.com/api/v1/orders/53004b2e-a1f7-4ffe-981c-08c4a11dbed7/cancel</code> &rarr; <strong>200</strong> (321.72ms)</div>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/orders/53004b2e-a1f7-4ffe-981c-08c4a11dbed7/cancel&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 409):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;ORDER_ALREADY_CANCELLED&quot;,
+    &quot;message&quot;: &quot;Order is already cancelled.&quot;,
+    &quot;details&quot;: []
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Second cancellation rejected with HTTP 409 Conflict <span style="color:#64748b;">(HTTP status matched 409)</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-cancelOrder-POS-001</code></td>
+        <td><code>cancelOrder</code></td>
+        <td><span class="cat">POSITIVE</span></td>
+        <td><strong>Cancel Order — Valid Happy Path</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>200</code></td>
+        <td>2063.24 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (5):</strong>
+                <div><code>POST https://minishop.ivshcm.com/api/v1/customers</code> &rarr; <strong>201</strong> (311.73ms)</div><div><code>POST https://minishop.ivshcm.com/api/v1/carts</code> &rarr; <strong>201</strong> (298.48ms)</div><div><code>GET https://minishop.ivshcm.com/api/v1/products</code> &rarr; <strong>200</strong> (531.37ms)</div><div><code>PUT https://minishop.ivshcm.com/api/v1/carts/4e9e7988-f0a9-45a6-8a19-869f823eb829/items/00000000-0000-4000-8000-000000000104</code> &rarr; <strong>200</strong> (312.39ms)</div><div><code>POST https://minishop.ivshcm.com/api/v1/orders</code> &rarr; <strong>201</strong> (313.91ms)</div>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/orders/b5752755-d42a-44b1-b696-e33fa88ec228/cancel&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 200):</strong>
+                <pre>{
+  &quot;orderId&quot;: &quot;b5752755-d42a-44b1-b696-e33fa88ec228&quot;,
+  &quot;cartId&quot;: &quot;4e9e7988-f0a9-45a6-8a19-869f823eb829&quot;,
+  &quot;customerId&quot;: &quot;fa381a4f-3ec1-44a2-8973-64e7429b0142&quot;,
+  &quot;status&quot;: &quot;CANCELLED&quot;,
+  &quot;items&quot;: [
+    {
+      &quot;productId&quot;: &quot;00000000-0000-4000-8000-000000000104&quot;,
+      &quot;sku&quot;: &quot;BAG-01&quot;,
+      &quot;name&quot;: &quot;Mini Shop Tote Bag&quot;,
+      &quot;quantity&quot;: 2,
+      &quot;unitPrice&quot;: 120000,
+      &quot;lineTotal&quot;: 240000
+    }
+  ],
+  &quot;totalAmount&quot;: 240000,
+  &quot;currency&quot;: &quot;VND&quot;,
+  &quot;createdAt&quot;: &quot;2026-12-12T03:50:05.415918Z&quot;,
+  &quot;cancelledAt&quot;: &quot;2026-12-12T03:50:05.719171Z&quot;
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; HTTP status equals 200 <span style="color:#64748b;">(HTTP status matched 200)</span></div><div>&#9989; Response includes required field &quot;orderId&quot; <span style="color:#64748b;">(Field $.orderId exists)</span></div><div>&#9989; Response includes required field &quot;cartId&quot; <span style="color:#64748b;">(Field $.cartId exists)</span></div><div>&#9989; Response includes required field &quot;customerId&quot; <span style="color:#64748b;">(Field $.customerId exists)</span></div><div>&#9989; Response includes required field &quot;status&quot; <span style="color:#64748b;">(Field $.status exists)</span></div><div>&#9989; Response includes required field &quot;items&quot; <span style="color:#64748b;">(Field $.items exists)</span></div><div>&#9989; Response includes required field &quot;totalAmount&quot; <span style="color:#64748b;">(Field $.totalAmount exists)</span></div><div>&#9989; Cancelled resource transitions to CANCELLED status <span style="color:#64748b;">($.status == &quot;CANCELLED&quot;)</span></div><div>&#9989; totalAmount is strictly greater than 0 <span style="color:#64748b;">($.totalAmount (240000) &gt; 0)</span></div><div>&#9989; Field &quot;currency&quot; matches constant &quot;VND&quot; <span style="color:#64748b;">($.currency == &quot;VND&quot;)</span></div><div>&#9989; Response time under 10,000 ms <span style="color:#64748b;">(Latency 295.36ms &lt; 10000ms)</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-cancelOrder-SEC-001</code></td>
+        <td><code>cancelOrder</code></td>
+        <td><span class="cat">SECURITY</span></td>
+        <td><strong>Cancel Order — Reject SQLi Probe in Path &quot;orderId&quot;</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>281.47 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/orders/'%20OR%20'1'%3D'1/cancel&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;path&quot;,
+          &quot;orderId&quot;
+        ],
+        &quot;message&quot;: &quot;Input should be a valid UUID, invalid character: found `'` at 0&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-createCart-NEG-001</code></td>
+        <td><code>createCart</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Create Cart — Missing Required Field &quot;customerId&quot;</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>281.03 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/carts&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {}
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;body&quot;,
+          &quot;customerId&quot;
+        ],
+        &quot;message&quot;: &quot;Field required&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-createCart-NEG-002</code></td>
+        <td><code>createCart</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Create Cart — Reject Unexpected Extra Property</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>576.45 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (1):</strong>
+                <div><code>POST https://minishop.ivshcm.com/api/v1/customers</code> &rarr; <strong>201</strong> (290.31ms)</div>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/carts&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;customerId&quot;: &quot;bf875dd5-55d5-4dfc-9f56-1931191cfc8d&quot;,
+    &quot;__unexpectedExtraField&quot;: &quot;forbidden&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;body&quot;,
+          &quot;__unexpectedExtraField&quot;
+        ],
+        &quot;message&quot;: &quot;Extra inputs are not permitted&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-createCart-NEG-003</code></td>
+        <td><code>createCart</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Create Cart — Malformed UUID in &quot;customerId&quot;</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>284.57 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/carts&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;customerId&quot;: &quot;not-a-uuid&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;body&quot;,
+          &quot;customerId&quot;
+        ],
+        &quot;message&quot;: &quot;Input should be a valid UUID, invalid character: found `n` at 0&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-createCart-NEG-004</code></td>
+        <td><code>createCart</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Create Cart — Non-existent &quot;customerId&quot; Returns 404</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>404</code></td>
+        <td>296.25 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/carts&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;customerId&quot;: &quot;3c7ffa4c-d08d-4366-9d73-0e016b5e5eaf&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 404):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;CUSTOMER_NOT_FOUND&quot;,
+    &quot;message&quot;: &quot;Customer was not found.&quot;,
+    &quot;details&quot;: []
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Returns HTTP 404 Not Found <span style="color:#64748b;">(HTTP status matched 404)</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-createCart-POS-001</code></td>
+        <td><code>createCart</code></td>
+        <td><span class="cat">POSITIVE</span></td>
+        <td><strong>Create Cart — Valid Happy Path</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>201</code></td>
+        <td>860.34 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (1):</strong>
+                <div><code>POST https://minishop.ivshcm.com/api/v1/customers</code> &rarr; <strong>201</strong> (557.03ms)</div>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/carts&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;customerId&quot;: &quot;fa3b454b-4825-49a4-a546-02d01700b409&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 201):</strong>
+                <pre>{
+  &quot;cartId&quot;: &quot;fa3072ea-a27b-4f86-9523-5a968db5772c&quot;,
+  &quot;customerId&quot;: &quot;fa3b454b-4825-49a4-a546-02d01700b409&quot;,
+  &quot;status&quot;: &quot;OPEN&quot;,
+  &quot;items&quot;: [],
+  &quot;totalAmount&quot;: 0,
+  &quot;currency&quot;: &quot;VND&quot;,
+  &quot;createdAt&quot;: &quot;2026-12-12T03:50:08.310927Z&quot;
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; HTTP status equals 201 <span style="color:#64748b;">(HTTP status matched 201)</span></div><div>&#9989; Response includes required field &quot;cartId&quot; <span style="color:#64748b;">(Field $.cartId exists)</span></div><div>&#9989; Response includes required field &quot;customerId&quot; <span style="color:#64748b;">(Field $.customerId exists)</span></div><div>&#9989; Response includes required field &quot;status&quot; <span style="color:#64748b;">(Field $.status exists)</span></div><div>&#9989; Response includes required field &quot;items&quot; <span style="color:#64748b;">(Field $.items exists)</span></div><div>&#9989; Response includes required field &quot;totalAmount&quot; <span style="color:#64748b;">(Field $.totalAmount exists)</span></div><div>&#9989; Response includes required field &quot;currency&quot; <span style="color:#64748b;">(Field $.currency exists)</span></div><div>&#9989; Newly created resource starts in &quot;OPEN&quot; status <span style="color:#64748b;">($.status == &quot;OPEN&quot;)</span></div><div>&#9989; Field &quot;currency&quot; matches constant &quot;VND&quot; <span style="color:#64748b;">($.currency == &quot;VND&quot;)</span></div><div>&#9989; Response time under 10,000 ms <span style="color:#64748b;">(Latency 303.31ms &lt; 10000ms)</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-createCustomer-BND-001</code></td>
+        <td><code>createCustomer</code></td>
+        <td><span class="cat">BOUNDARY</span></td>
+        <td><strong>Create Customer — Boundary Empty String name (len &lt; 1)</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>282.49 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/customers&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;name&quot;: &quot;&quot;,
+    &quot;email&quot;: &quot;test.mxjvmowz_4945e7@example.com&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;body&quot;,
+          &quot;name&quot;
+        ],
+        &quot;message&quot;: &quot;String should have at least 1 character&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-createCustomer-BND-002</code></td>
+        <td><code>createCustomer</code></td>
+        <td><span class="cat">BOUNDARY</span></td>
+        <td><strong>Create Customer — Boundary Exceeds MaxLength name (101 chars)</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>278.41 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/customers&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;name&quot;: &quot;XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX&quot;,
+    &quot;email&quot;: &quot;test.mxjvmp4v_908d21@example.com&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;body&quot;,
+          &quot;name&quot;
+        ],
+        &quot;message&quot;: &quot;String should have at most 100 characters&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-createCustomer-NEG-001</code></td>
+        <td><code>createCustomer</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Create Customer — Missing Required Field &quot;name&quot;</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>284.81 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/customers&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;email&quot;: &quot;test.mxjvmpcm_8643d6@example.com&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;body&quot;,
+          &quot;name&quot;
+        ],
+        &quot;message&quot;: &quot;Field required&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-createCustomer-NEG-002</code></td>
+        <td><code>createCustomer</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Create Customer — Missing Required Field &quot;email&quot;</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>289.87 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/customers&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;name&quot;: &quot;Test User mxjvmpkj_b6e263&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;body&quot;,
+          &quot;email&quot;
+        ],
+        &quot;message&quot;: &quot;Field required&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-createCustomer-NEG-003</code></td>
+        <td><code>createCustomer</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Create Customer — Reject Unexpected Extra Property</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>284.82 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/customers&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;name&quot;: &quot;Test User mxjvmpsl_8bcc37&quot;,
+    &quot;email&quot;: &quot;test.mxjvmpsl_8bcc37@example.com&quot;,
+    &quot;__unexpectedExtraField&quot;: &quot;forbidden&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;body&quot;,
+          &quot;__unexpectedExtraField&quot;
+        ],
+        &quot;message&quot;: &quot;Extra inputs are not permitted&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-createCustomer-NEG-004</code></td>
+        <td><code>createCustomer</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Create Customer — Malformed Email Format</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>278 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/customers&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;name&quot;: &quot;Test User mxjvmq0j_b9ad2d&quot;,
+    &quot;email&quot;: &quot;not-a-valid-email&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;body&quot;,
+          &quot;email&quot;
+        ],
+        &quot;message&quot;: &quot;value is not a valid email address: An email address must have an @-sign.&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-createCustomer-NEG-005</code></td>
+        <td><code>createCustomer</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Create Customer — Duplicate Unique Field Conflict (409)</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>409</code></td>
+        <td>605.31 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (1):</strong>
+                <div><code>POST https://minishop.ivshcm.com/api/v1/customers</code> &rarr; <strong>201</strong> (314.97ms)</div>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/customers&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;name&quot;: &quot;Test User mxjvmq89_5b790a&quot;,
+    &quot;email&quot;: &quot;test.mxjvmq89_5b790a@example.com&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 409):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;EMAIL_ALREADY_EXISTS&quot;,
+    &quot;message&quot;: &quot;Email is already registered.&quot;,
+    &quot;details&quot;: []
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Duplicate resource rejected with HTTP 409 Conflict <span style="color:#64748b;">(HTTP status matched 409)</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-createCustomer-POS-001</code></td>
+        <td><code>createCustomer</code></td>
+        <td><span class="cat">POSITIVE</span></td>
+        <td><strong>Create Customer — Valid Happy Path</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>201</code></td>
+        <td>297.5 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/customers&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;name&quot;: &quot;Test User mxjvmqp3_31355b&quot;,
+    &quot;email&quot;: &quot;test.mxjvmqp3_31355b@example.com&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 201):</strong>
+                <pre>{
+  &quot;customerId&quot;: &quot;8e14494f-8905-49a1-bcf9-da3abe689f41&quot;,
+  &quot;name&quot;: &quot;Test User mxjvmqp3_31355b&quot;,
+  &quot;email&quot;: &quot;test.mxjvmqp3_31355b@example.com&quot;,
+  &quot;createdAt&quot;: &quot;2026-12-12T03:50:10.909044Z&quot;
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; HTTP status equals 201 <span style="color:#64748b;">(HTTP status matched 201)</span></div><div>&#9989; Response includes required field &quot;customerId&quot; <span style="color:#64748b;">(Field $.customerId exists)</span></div><div>&#9989; Response includes required field &quot;name&quot; <span style="color:#64748b;">(Field $.name exists)</span></div><div>&#9989; Response includes required field &quot;email&quot; <span style="color:#64748b;">(Field $.email exists)</span></div><div>&#9989; Response includes required field &quot;createdAt&quot; <span style="color:#64748b;">(Field $.createdAt exists)</span></div><div>&#9989; Response time under 10,000 ms <span style="color:#64748b;">(Latency 297.5ms &lt; 10000ms)</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-createCustomer-SEC-001</code></td>
+        <td><code>createCustomer</code></td>
+        <td><span class="cat">SECURITY</span></td>
+        <td><strong>Create Customer — Reject Null-Byte Injection in &quot;name&quot;</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>292.97 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/customers&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;name&quot;: &quot;Admin\u0000Inject&quot;,
+    &quot;email&quot;: &quot;test.mxjvmqxd_fa8d15@example.com&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;body&quot;,
+          &quot;name&quot;
+        ],
+        &quot;message&quot;: &quot;String should match pattern '^[^\\x00]+$'&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-createOrder-NEG-001</code></td>
+        <td><code>createOrder</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Create Order — Missing Required Field &quot;cartId&quot;</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>278.66 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/orders&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {}
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;body&quot;,
+          &quot;cartId&quot;
+        ],
+        &quot;message&quot;: &quot;Field required&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-createOrder-NEG-002</code></td>
+        <td><code>createOrder</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Create Order — Reject Unexpected Extra Property</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>1996.15 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (4):</strong>
+                <div><code>POST https://minishop.ivshcm.com/api/v1/customers</code> &rarr; <strong>201</strong> (289.26ms)</div><div><code>POST https://minishop.ivshcm.com/api/v1/carts</code> &rarr; <strong>201</strong> (295.96ms)</div><div><code>GET https://minishop.ivshcm.com/api/v1/products</code> &rarr; <strong>200</strong> (836.27ms)</div><div><code>PUT https://minishop.ivshcm.com/api/v1/carts/66abbf9f-1342-4944-99da-2a0bf9d593ef/items/00000000-0000-4000-8000-000000000104</code> &rarr; <strong>200</strong> (304.02ms)</div>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/orders&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;cartId&quot;: &quot;66abbf9f-1342-4944-99da-2a0bf9d593ef&quot;,
+    &quot;__unexpectedExtraField&quot;: &quot;forbidden&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;body&quot;,
+          &quot;__unexpectedExtraField&quot;
+        ],
+        &quot;message&quot;: &quot;Extra inputs are not permitted&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-createOrder-NEG-003</code></td>
+        <td><code>createOrder</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Create Order — Malformed UUID in &quot;cartId&quot;</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>278.13 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/orders&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;cartId&quot;: &quot;not-a-uuid&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;body&quot;,
+          &quot;cartId&quot;
+        ],
+        &quot;message&quot;: &quot;Input should be a valid UUID, invalid character: found `n` at 0&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-createOrder-NEG-004</code></td>
+        <td><code>createOrder</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Create Order — Non-existent &quot;cartId&quot; Returns 404</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>404</code></td>
+        <td>292.83 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/orders&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;cartId&quot;: &quot;5d4460d2-f9c6-4d6e-a766-bccf3db5057b&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 404):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;CART_NOT_FOUND&quot;,
+    &quot;message&quot;: &quot;Cart was not found.&quot;,
+    &quot;details&quot;: []
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Returns HTTP 404 Not Found <span style="color:#64748b;">(HTTP status matched 404)</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-createOrder-NEG-005</code></td>
+        <td><code>createOrder</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Create Order — Empty Container State Conflict (409)</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>409</code></td>
+        <td>893.01 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (2):</strong>
+                <div><code>POST https://minishop.ivshcm.com/api/v1/customers</code> &rarr; <strong>201</strong> (291.7ms)</div><div><code>POST https://minishop.ivshcm.com/api/v1/carts</code> &rarr; <strong>201</strong> (299.84ms)</div>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/orders&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;cartId&quot;: &quot;acd321ea-53ed-49a9-8dea-d891911eb3ea&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 409):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;CART_EMPTY&quot;,
+    &quot;message&quot;: &quot;Cart is empty.&quot;,
+    &quot;details&quot;: []
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Empty state rejected with HTTP 409 Conflict <span style="color:#64748b;">(HTTP status matched 409)</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-createOrder-POS-001</code></td>
+        <td><code>createOrder</code></td>
+        <td><span class="cat">POSITIVE</span></td>
+        <td><strong>Create Order — Valid Happy Path</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>201</code></td>
+        <td>2637.35 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (4):</strong>
+                <div><code>POST https://minishop.ivshcm.com/api/v1/customers</code> &rarr; <strong>201</strong> (298.02ms)</div><div><code>POST https://minishop.ivshcm.com/api/v1/carts</code> &rarr; <strong>201</strong> (300.48ms)</div><div><code>GET https://minishop.ivshcm.com/api/v1/products</code> &rarr; <strong>200</strong> (297.72ms)</div><div><code>PUT https://minishop.ivshcm.com/api/v1/carts/47170776-d4a8-42de-b3d8-f9d20c6f4f57/items/00000000-0000-4000-8000-000000000104</code> &rarr; <strong>200</strong> (555.85ms)</div>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/orders&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;cartId&quot;: &quot;47170776-d4a8-42de-b3d8-f9d20c6f4f57&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 201):</strong>
+                <pre>{
+  &quot;orderId&quot;: &quot;da9595d2-b65e-487c-81a1-aa61db0e6d10&quot;,
+  &quot;cartId&quot;: &quot;47170776-d4a8-42de-b3d8-f9d20c6f4f57&quot;,
+  &quot;customerId&quot;: &quot;75796db8-2c6f-41b7-90a4-77cac5ae0227&quot;,
+  &quot;status&quot;: &quot;PLACED&quot;,
+  &quot;items&quot;: [
+    {
+      &quot;productId&quot;: &quot;00000000-0000-4000-8000-000000000104&quot;,
+      &quot;sku&quot;: &quot;BAG-01&quot;,
+      &quot;name&quot;: &quot;Mini Shop Tote Bag&quot;,
+      &quot;quantity&quot;: 2,
+      &quot;unitPrice&quot;: 120000,
+      &quot;lineTotal&quot;: 240000
+    }
+  ],
+  &quot;totalAmount&quot;: 240000,
+  &quot;currency&quot;: &quot;VND&quot;,
+  &quot;createdAt&quot;: &quot;2026-12-12T03:50:17.266610Z&quot;,
+  &quot;cancelledAt&quot;: null
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; HTTP status equals 201 <span style="color:#64748b;">(HTTP status matched 201)</span></div><div>&#9989; Response includes required field &quot;orderId&quot; <span style="color:#64748b;">(Field $.orderId exists)</span></div><div>&#9989; Response includes required field &quot;cartId&quot; <span style="color:#64748b;">(Field $.cartId exists)</span></div><div>&#9989; Response includes required field &quot;customerId&quot; <span style="color:#64748b;">(Field $.customerId exists)</span></div><div>&#9989; Response includes required field &quot;status&quot; <span style="color:#64748b;">(Field $.status exists)</span></div><div>&#9989; Response includes required field &quot;items&quot; <span style="color:#64748b;">(Field $.items exists)</span></div><div>&#9989; Response includes required field &quot;totalAmount&quot; <span style="color:#64748b;">(Field $.totalAmount exists)</span></div><div>&#9989; Newly created resource starts in &quot;PLACED&quot; status <span style="color:#64748b;">($.status == &quot;PLACED&quot;)</span></div><div>&#9989; totalAmount is strictly greater than 0 <span style="color:#64748b;">($.totalAmount (240000) &gt; 0)</span></div><div>&#9989; Field &quot;currency&quot; matches constant &quot;VND&quot; <span style="color:#64748b;">($.currency == &quot;VND&quot;)</span></div><div>&#9989; Response time under 10,000 ms <span style="color:#64748b;">(Latency 868.55ms &lt; 10000ms)</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-getCart-NEG-001</code></td>
+        <td><code>getCart</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Get Cart — Malformed Path UUID &quot;cartId&quot;</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>530.22 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/carts/invalid-uuid-format&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;path&quot;,
+          &quot;cartId&quot;
+        ],
+        &quot;message&quot;: &quot;Input should be a valid UUID, invalid character: found `i` at 0&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-getCart-NEG-002</code></td>
+        <td><code>getCart</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Get Cart — Non-existent &quot;cartId&quot; Returns 404</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>404</code></td>
+        <td>558.38 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/carts/4745b624-63fe-478e-a9bf-6e47f421fdd4&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 404):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;CART_NOT_FOUND&quot;,
+    &quot;message&quot;: &quot;Cart was not found.&quot;,
+    &quot;details&quot;: []
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Returns HTTP 404 Not Found <span style="color:#64748b;">(HTTP status matched 404)</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-getCart-POS-001</code></td>
+        <td><code>getCart</code></td>
+        <td><span class="cat">POSITIVE</span></td>
+        <td><strong>Get Cart — Valid Happy Path</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>200</code></td>
+        <td>1138.02 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (2):</strong>
+                <div><code>POST https://minishop.ivshcm.com/api/v1/customers</code> &rarr; <strong>201</strong> (302.5ms)</div><div><code>POST https://minishop.ivshcm.com/api/v1/carts</code> &rarr; <strong>201</strong> (299.69ms)</div>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/carts/466b9e9d-640c-459e-9998-72cd08d12cc1&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 200):</strong>
+                <pre>{
+  &quot;cartId&quot;: &quot;466b9e9d-640c-459e-9998-72cd08d12cc1&quot;,
+  &quot;customerId&quot;: &quot;985507ec-18e8-483c-a26e-e63fb466c35e&quot;,
+  &quot;status&quot;: &quot;OPEN&quot;,
+  &quot;items&quot;: [],
+  &quot;totalAmount&quot;: 0,
+  &quot;currency&quot;: &quot;VND&quot;,
+  &quot;createdAt&quot;: &quot;2026-12-12T03:50:19.286802Z&quot;
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; HTTP status equals 200 <span style="color:#64748b;">(HTTP status matched 200)</span></div><div>&#9989; Response includes required field &quot;cartId&quot; <span style="color:#64748b;">(Field $.cartId exists)</span></div><div>&#9989; Response includes required field &quot;customerId&quot; <span style="color:#64748b;">(Field $.customerId exists)</span></div><div>&#9989; Response includes required field &quot;status&quot; <span style="color:#64748b;">(Field $.status exists)</span></div><div>&#9989; Response includes required field &quot;items&quot; <span style="color:#64748b;">(Field $.items exists)</span></div><div>&#9989; Response includes required field &quot;totalAmount&quot; <span style="color:#64748b;">(Field $.totalAmount exists)</span></div><div>&#9989; Response includes required field &quot;currency&quot; <span style="color:#64748b;">(Field $.currency exists)</span></div><div>&#9989; Field &quot;currency&quot; matches constant &quot;VND&quot; <span style="color:#64748b;">($.currency == &quot;VND&quot;)</span></div><div>&#9989; Response time under 10,000 ms <span style="color:#64748b;">(Latency 535.83ms &lt; 10000ms)</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-getCart-SEC-001</code></td>
+        <td><code>getCart</code></td>
+        <td><span class="cat">SECURITY</span></td>
+        <td><strong>Get Cart — Reject SQLi Probe in Path &quot;cartId&quot;</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>277.7 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/carts/'%20OR%20'1'%3D'1&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;path&quot;,
+          &quot;cartId&quot;
+        ],
+        &quot;message&quot;: &quot;Input should be a valid UUID, invalid character: found `'` at 0&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-getCustomer-NEG-001</code></td>
+        <td><code>getCustomer</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Get Customer — Malformed Path UUID &quot;customerId&quot;</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>294.12 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/customers/invalid-uuid-format&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;path&quot;,
+          &quot;customerId&quot;
+        ],
+        &quot;message&quot;: &quot;Input should be a valid UUID, invalid character: found `i` at 0&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-getCustomer-NEG-002</code></td>
+        <td><code>getCustomer</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Get Customer — Non-existent &quot;customerId&quot; Returns 404</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>404</code></td>
+        <td>352.26 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/customers/653193bf-1c30-41e4-bffe-013963c4c526&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 404):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;CUSTOMER_NOT_FOUND&quot;,
+    &quot;message&quot;: &quot;Customer was not found.&quot;,
+    &quot;details&quot;: []
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Returns HTTP 404 Not Found <span style="color:#64748b;">(HTTP status matched 404)</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-getCustomer-POS-001</code></td>
+        <td><code>getCustomer</code></td>
+        <td><span class="cat">POSITIVE</span></td>
+        <td><strong>Get Customer — Valid Happy Path</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>200</code></td>
+        <td>617.5 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (1):</strong>
+                <div><code>POST https://minishop.ivshcm.com/api/v1/customers</code> &rarr; <strong>201</strong> (310.63ms)</div>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/customers/a23c5656-b9e7-4d32-af55-c6cf5251cb01&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 200):</strong>
+                <pre>{
+  &quot;customerId&quot;: &quot;a23c5656-b9e7-4d32-af55-c6cf5251cb01&quot;,
+  &quot;name&quot;: &quot;Test User mxjvmyii_f98cff&quot;,
+  &quot;email&quot;: &quot;test.mxjvmyii_f98cff@example.com&quot;,
+  &quot;createdAt&quot;: &quot;2026-12-12T03:50:21.058584Z&quot;
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; HTTP status equals 200 <span style="color:#64748b;">(HTTP status matched 200)</span></div><div>&#9989; Response includes required field &quot;customerId&quot; <span style="color:#64748b;">(Field $.customerId exists)</span></div><div>&#9989; Response includes required field &quot;name&quot; <span style="color:#64748b;">(Field $.name exists)</span></div><div>&#9989; Response includes required field &quot;email&quot; <span style="color:#64748b;">(Field $.email exists)</span></div><div>&#9989; Response includes required field &quot;createdAt&quot; <span style="color:#64748b;">(Field $.createdAt exists)</span></div><div>&#9989; Response time under 10,000 ms <span style="color:#64748b;">(Latency 306.87ms &lt; 10000ms)</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-getCustomer-SEC-001</code></td>
+        <td><code>getCustomer</code></td>
+        <td><span class="cat">SECURITY</span></td>
+        <td><strong>Get Customer — Reject SQLi Probe in Path &quot;customerId&quot;</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>280.35 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/customers/'%20OR%20'1'%3D'1&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;path&quot;,
+          &quot;customerId&quot;
+        ],
+        &quot;message&quot;: &quot;Input should be a valid UUID, invalid character: found `'` at 0&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-getOrder-NEG-001</code></td>
+        <td><code>getOrder</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Get Order — Malformed Path UUID &quot;orderId&quot;</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>279.56 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/orders/invalid-uuid-format&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;path&quot;,
+          &quot;orderId&quot;
+        ],
+        &quot;message&quot;: &quot;Input should be a valid UUID, invalid character: found `i` at 0&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-getOrder-NEG-002</code></td>
+        <td><code>getOrder</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Get Order — Non-existent &quot;orderId&quot; Returns 404</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>404</code></td>
+        <td>304.85 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/orders/b0d0fa53-9126-46b8-a3da-9dd73391aa4a&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 404):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;ORDER_NOT_FOUND&quot;,
+    &quot;message&quot;: &quot;Order was not found.&quot;,
+    &quot;details&quot;: []
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Returns HTTP 404 Not Found <span style="color:#64748b;">(HTTP status matched 404)</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-getOrder-POS-001</code></td>
+        <td><code>getOrder</code></td>
+        <td><span class="cat">POSITIVE</span></td>
+        <td><strong>Get Order — Valid Happy Path</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>200</code></td>
+        <td>2382.22 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (5):</strong>
+                <div><code>POST https://minishop.ivshcm.com/api/v1/customers</code> &rarr; <strong>201</strong> (300.32ms)</div><div><code>POST https://minishop.ivshcm.com/api/v1/carts</code> &rarr; <strong>201</strong> (294.99ms)</div><div><code>GET https://minishop.ivshcm.com/api/v1/products</code> &rarr; <strong>200</strong> (290.27ms)</div><div><code>PUT https://minishop.ivshcm.com/api/v1/carts/275175e2-0a73-40c3-bb86-26d972758f6f/items/00000000-0000-4000-8000-000000000104</code> &rarr; <strong>200</strong> (321.33ms)</div><div><code>POST https://minishop.ivshcm.com/api/v1/orders</code> &rarr; <strong>201</strong> (556.81ms)</div>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/orders/b0672b48-bf04-4acd-a4d8-5c08cd8676f1&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 200):</strong>
+                <pre>{
+  &quot;orderId&quot;: &quot;b0672b48-bf04-4acd-a4d8-5c08cd8676f1&quot;,
+  &quot;cartId&quot;: &quot;275175e2-0a73-40c3-bb86-26d972758f6f&quot;,
+  &quot;customerId&quot;: &quot;f80c9406-c45e-4a77-aacc-8e673e8ec55c&quot;,
+  &quot;status&quot;: &quot;PLACED&quot;,
+  &quot;items&quot;: [
+    {
+      &quot;productId&quot;: &quot;00000000-0000-4000-8000-000000000104&quot;,
+      &quot;sku&quot;: &quot;BAG-01&quot;,
+      &quot;name&quot;: &quot;Mini Shop Tote Bag&quot;,
+      &quot;quantity&quot;: 2,
+      &quot;unitPrice&quot;: 120000,
+      &quot;lineTotal&quot;: 240000
+    }
+  ],
+  &quot;totalAmount&quot;: 240000,
+  &quot;currency&quot;: &quot;VND&quot;,
+  &quot;createdAt&quot;: &quot;2026-12-12T03:50:23.991600Z&quot;,
+  &quot;cancelledAt&quot;: null
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; HTTP status equals 200 <span style="color:#64748b;">(HTTP status matched 200)</span></div><div>&#9989; Response includes required field &quot;orderId&quot; <span style="color:#64748b;">(Field $.orderId exists)</span></div><div>&#9989; Response includes required field &quot;cartId&quot; <span style="color:#64748b;">(Field $.cartId exists)</span></div><div>&#9989; Response includes required field &quot;customerId&quot; <span style="color:#64748b;">(Field $.customerId exists)</span></div><div>&#9989; Response includes required field &quot;status&quot; <span style="color:#64748b;">(Field $.status exists)</span></div><div>&#9989; Response includes required field &quot;items&quot; <span style="color:#64748b;">(Field $.items exists)</span></div><div>&#9989; Response includes required field &quot;totalAmount&quot; <span style="color:#64748b;">(Field $.totalAmount exists)</span></div><div>&#9989; totalAmount is strictly greater than 0 <span style="color:#64748b;">($.totalAmount (240000) &gt; 0)</span></div><div>&#9989; Field &quot;currency&quot; matches constant &quot;VND&quot; <span style="color:#64748b;">($.currency == &quot;VND&quot;)</span></div><div>&#9989; Response time under 10,000 ms <span style="color:#64748b;">(Latency 308.99ms &lt; 10000ms)</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-getOrder-SEC-001</code></td>
+        <td><code>getOrder</code></td>
+        <td><span class="cat">SECURITY</span></td>
+        <td><strong>Get Order — Reject SQLi Probe in Path &quot;orderId&quot;</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>279.05 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/orders/'%20OR%20'1'%3D'1&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;path&quot;,
+          &quot;orderId&quot;
+        ],
+        &quot;message&quot;: &quot;Input should be a valid UUID, invalid character: found `'` at 0&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-getProduct-NEG-001</code></td>
+        <td><code>getProduct</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Get Product — Malformed Path UUID &quot;productId&quot;</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>522.25 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/products/invalid-uuid-format&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;path&quot;,
+          &quot;productId&quot;
+        ],
+        &quot;message&quot;: &quot;Input should be a valid UUID, invalid character: found `i` at 0&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-getProduct-NEG-002</code></td>
+        <td><code>getProduct</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Get Product — Non-existent &quot;productId&quot; Returns 404</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>404</code></td>
+        <td>304.16 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/products/c2689549-5eac-40e5-a9f6-8ce6eafa0c17&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 404):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;PRODUCT_NOT_FOUND&quot;,
+    &quot;message&quot;: &quot;Product was not found.&quot;,
+    &quot;details&quot;: []
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Returns HTTP 404 Not Found <span style="color:#64748b;">(HTTP status matched 404)</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-getProduct-POS-001</code></td>
+        <td><code>getProduct</code></td>
+        <td><span class="cat">POSITIVE</span></td>
+        <td><strong>Get Product — Valid Happy Path</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>200</code></td>
+        <td>574.74 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (1):</strong>
+                <div><code>GET https://minishop.ivshcm.com/api/v1/products</code> &rarr; <strong>200</strong> (284.19ms)</div>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/products/00000000-0000-4000-8000-000000000104&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 200):</strong>
+                <pre>{
+  &quot;productId&quot;: &quot;00000000-0000-4000-8000-000000000104&quot;,
+  &quot;sku&quot;: &quot;BAG-01&quot;,
+  &quot;name&quot;: &quot;Mini Shop Tote Bag&quot;,
+  &quot;unitPrice&quot;: 120000,
+  &quot;currency&quot;: &quot;VND&quot;
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; HTTP status equals 200 <span style="color:#64748b;">(HTTP status matched 200)</span></div><div>&#9989; Response includes required field &quot;productId&quot; <span style="color:#64748b;">(Field $.productId exists)</span></div><div>&#9989; Response includes required field &quot;sku&quot; <span style="color:#64748b;">(Field $.sku exists)</span></div><div>&#9989; Response includes required field &quot;name&quot; <span style="color:#64748b;">(Field $.name exists)</span></div><div>&#9989; Response includes required field &quot;unitPrice&quot; <span style="color:#64748b;">(Field $.unitPrice exists)</span></div><div>&#9989; Response includes required field &quot;currency&quot; <span style="color:#64748b;">(Field $.currency exists)</span></div><div>&#9989; Field &quot;currency&quot; matches constant &quot;VND&quot; <span style="color:#64748b;">($.currency == &quot;VND&quot;)</span></div><div>&#9989; Response time under 10,000 ms <span style="color:#64748b;">(Latency 290.55ms &lt; 10000ms)</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-getProduct-SEC-001</code></td>
+        <td><code>getProduct</code></td>
+        <td><span class="cat">SECURITY</span></td>
+        <td><strong>Get Product — Reject SQLi Probe in Path &quot;productId&quot;</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>285.05 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/products/'%20OR%20'1'%3D'1&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;path&quot;,
+          &quot;productId&quot;
+        ],
+        &quot;message&quot;: &quot;Input should be a valid UUID, invalid character: found `'` at 0&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-listProducts-BND-001</code></td>
+        <td><code>listProducts</code></td>
+        <td><span class="cat">BOUNDARY</span></td>
+        <td><strong>List Products — Query &quot;sku&quot; Exceeds MaxLength (41)</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>528.52 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/products?sku=QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;query&quot;,
+          &quot;sku&quot;
+        ],
+        &quot;message&quot;: &quot;String should have at most 40 characters&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-listProducts-POS-001</code></td>
+        <td><code>listProducts</code></td>
+        <td><span class="cat">POSITIVE</span></td>
+        <td><strong>List Products — Valid Happy Path</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>200</code></td>
+        <td>297.37 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/products&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 200):</strong>
+                <pre>{
+  &quot;items&quot;: [
+    {
+      &quot;productId&quot;: &quot;00000000-0000-4000-8000-000000000104&quot;,
+      &quot;sku&quot;: &quot;BAG-01&quot;,
+      &quot;name&quot;: &quot;Mini Shop Tote Bag&quot;,
+      &quot;unitPrice&quot;: 120000,
+      &quot;currency&quot;: &quot;VND&quot;
+    },
+    {
+      &quot;productId&quot;: &quot;00000000-0000-4000-8000-000000000101&quot;,
+      &quot;sku&quot;: &quot;MUG-01&quot;,
+      &quot;name&quot;: &quot;Mini Shop Mug&quot;,
+      &quot;unitPrice&quot;: 80000,
+      &quot;currency&quot;: &quot;VND&quot;
+    },
+    {
+      &quot;productId&quot;: &quot;00000000-0000-4000-8000-000000000102&quot;,
+      &quot;sku&quot;: &quot;NOTE-01&quot;,
+      &quot;name&quot;: &quot;Mini Shop Notebook&quot;,
+      &quot;unitPrice&quot;: 45000,
+      &quot;currency&quot;: &quot;VND&quot;
+    },
+    {
+      &quot;productId&quot;: &quot;00000000-0000-4000-8000-000000000103&quot;,
+      &quot;sku&quot;: &quot;PEN-01&quot;,
+      &quot;name&quot;: &quot;Mini Shop Pen&quot;,
+      &quot;unitPrice&quot;: 25000,
+      &quot;currency&quot;: &quot;VND&quot;
+    }
+  ],
+  &quot;total&quot;: 4
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; HTTP status equals 200 <span style="color:#64748b;">(HTTP status matched 200)</span></div><div>&#9989; Response includes required field &quot;items&quot; <span style="color:#64748b;">(Field $.items exists)</span></div><div>&#9989; Response includes required field &quot;total&quot; <span style="color:#64748b;">(Field $.total exists)</span></div><div>&#9989; Response time under 10,000 ms <span style="color:#64748b;">(Latency 297.37ms &lt; 10000ms)</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-listProducts-POS-002</code></td>
+        <td><code>listProducts</code></td>
+        <td><span class="cat">POSITIVE</span></td>
+        <td><strong>List Products — With Query Param &quot;sku&quot;</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>200</code></td>
+        <td>291.7 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/products?sku=MUG-01&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 200):</strong>
+                <pre>{
+  &quot;items&quot;: [
+    {
+      &quot;productId&quot;: &quot;00000000-0000-4000-8000-000000000101&quot;,
+      &quot;sku&quot;: &quot;MUG-01&quot;,
+      &quot;name&quot;: &quot;Mini Shop Mug&quot;,
+      &quot;unitPrice&quot;: 80000,
+      &quot;currency&quot;: &quot;VND&quot;
+    }
+  ],
+  &quot;total&quot;: 1
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; HTTP status equals 200 <span style="color:#64748b;">(HTTP status matched 200)</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-setCartItem-BND-001</code></td>
+        <td><code>setCartItem</code></td>
+        <td><span class="cat">BOUNDARY</span></td>
+        <td><strong>Set Cart Item — Boundary Minimum quantity=1</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>200</code></td>
+        <td>1474.5 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (3):</strong>
+                <div><code>POST https://minishop.ivshcm.com/api/v1/customers</code> &rarr; <strong>201</strong> (292.48ms)</div><div><code>POST https://minishop.ivshcm.com/api/v1/carts</code> &rarr; <strong>201</strong> (303.84ms)</div><div><code>GET https://minishop.ivshcm.com/api/v1/products</code> &rarr; <strong>200</strong> (296.37ms)</div>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;PUT&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/carts/8f6a43f1-172b-4c6e-96c2-7197a86c928b/items/00000000-0000-4000-8000-000000000104&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;quantity&quot;: 1
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 200):</strong>
+                <pre>{
+  &quot;cartId&quot;: &quot;8f6a43f1-172b-4c6e-96c2-7197a86c928b&quot;,
+  &quot;customerId&quot;: &quot;e371dbb6-934e-45b5-9490-8591f6e9ea1b&quot;,
+  &quot;status&quot;: &quot;OPEN&quot;,
+  &quot;items&quot;: [
+    {
+      &quot;productId&quot;: &quot;00000000-0000-4000-8000-000000000104&quot;,
+      &quot;sku&quot;: &quot;BAG-01&quot;,
+      &quot;name&quot;: &quot;Mini Shop Tote Bag&quot;,
+      &quot;quantity&quot;: 1,
+      &quot;unitPrice&quot;: 120000,
+      &quot;lineTotal&quot;: 120000
+    }
+  ],
+  &quot;totalAmount&quot;: 120000,
+  &quot;currency&quot;: &quot;VND&quot;,
+  &quot;createdAt&quot;: &quot;2026-12-12T03:50:28.304952Z&quot;
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Minimum value 1 accepted (200) <span style="color:#64748b;">(HTTP status matched 200)</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-setCartItem-BND-002</code></td>
+        <td><code>setCartItem</code></td>
+        <td><span class="cat">BOUNDARY</span></td>
+        <td><strong>Set Cart Item — Boundary Below Minimum quantity=0</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>1184.66 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (3):</strong>
+                <div><code>POST https://minishop.ivshcm.com/api/v1/customers</code> &rarr; <strong>201</strong> (303.3ms)</div><div><code>POST https://minishop.ivshcm.com/api/v1/carts</code> &rarr; <strong>201</strong> (301.49ms)</div><div><code>GET https://minishop.ivshcm.com/api/v1/products</code> &rarr; <strong>200</strong> (298.66ms)</div>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;PUT&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/carts/357cfd8e-56d6-47ee-9823-a0aeaf2a6e50/items/00000000-0000-4000-8000-000000000104&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;quantity&quot;: 0
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;body&quot;,
+          &quot;quantity&quot;
+        ],
+        &quot;message&quot;: &quot;Input should be greater than or equal to 1&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-setCartItem-BND-003</code></td>
+        <td><code>setCartItem</code></td>
+        <td><span class="cat">BOUNDARY</span></td>
+        <td><strong>Set Cart Item — Boundary Maximum quantity=99</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>200</code></td>
+        <td>1261.02 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (3):</strong>
+                <div><code>POST https://minishop.ivshcm.com/api/v1/customers</code> &rarr; <strong>201</strong> (306.91ms)</div><div><code>POST https://minishop.ivshcm.com/api/v1/carts</code> &rarr; <strong>201</strong> (303.35ms)</div><div><code>GET https://minishop.ivshcm.com/api/v1/products</code> &rarr; <strong>200</strong> (289.92ms)</div>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;PUT&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/carts/aebb89fc-e5c4-42c3-82ba-bc1d1c0fda45/items/00000000-0000-4000-8000-000000000104&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;quantity&quot;: 99
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 200):</strong>
+                <pre>{
+  &quot;cartId&quot;: &quot;aebb89fc-e5c4-42c3-82ba-bc1d1c0fda45&quot;,
+  &quot;customerId&quot;: &quot;116c8002-4666-4939-9905-04aed9ec5123&quot;,
+  &quot;status&quot;: &quot;OPEN&quot;,
+  &quot;items&quot;: [
+    {
+      &quot;productId&quot;: &quot;00000000-0000-4000-8000-000000000104&quot;,
+      &quot;sku&quot;: &quot;BAG-01&quot;,
+      &quot;name&quot;: &quot;Mini Shop Tote Bag&quot;,
+      &quot;quantity&quot;: 99,
+      &quot;unitPrice&quot;: 120000,
+      &quot;lineTotal&quot;: 11880000
+    }
+  ],
+  &quot;totalAmount&quot;: 11880000,
+  &quot;currency&quot;: &quot;VND&quot;,
+  &quot;createdAt&quot;: &quot;2026-12-12T03:50:30.983969Z&quot;
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Maximum value 99 accepted (200) <span style="color:#64748b;">(HTTP status matched 200)</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-setCartItem-BND-004</code></td>
+        <td><code>setCartItem</code></td>
+        <td><span class="cat">BOUNDARY</span></td>
+        <td><strong>Set Cart Item — Boundary Above Maximum quantity=100</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>1425.75 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (3):</strong>
+                <div><code>POST https://minishop.ivshcm.com/api/v1/customers</code> &rarr; <strong>201</strong> (297.47ms)</div><div><code>POST https://minishop.ivshcm.com/api/v1/carts</code> &rarr; <strong>201</strong> (297.3ms)</div><div><code>GET https://minishop.ivshcm.com/api/v1/products</code> &rarr; <strong>200</strong> (306.14ms)</div>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;PUT&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/carts/ab8c833a-73df-45d9-9f32-09a4aeba8840/items/00000000-0000-4000-8000-000000000104&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;quantity&quot;: 100
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;body&quot;,
+          &quot;quantity&quot;
+        ],
+        &quot;message&quot;: &quot;Input should be less than or equal to 99&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-setCartItem-NEG-001</code></td>
+        <td><code>setCartItem</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Set Cart Item — Missing Required Field &quot;quantity&quot;</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>1437.43 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (3):</strong>
+                <div><code>POST https://minishop.ivshcm.com/api/v1/customers</code> &rarr; <strong>201</strong> (291.75ms)</div><div><code>POST https://minishop.ivshcm.com/api/v1/carts</code> &rarr; <strong>201</strong> (312.69ms)</div><div><code>GET https://minishop.ivshcm.com/api/v1/products</code> &rarr; <strong>200</strong> (292.88ms)</div>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;PUT&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/carts/b73267e3-6a35-4c16-91a6-d2d9618dd553/items/00000000-0000-4000-8000-000000000104&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {}
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;body&quot;,
+          &quot;quantity&quot;
+        ],
+        &quot;message&quot;: &quot;Field required&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-setCartItem-NEG-002</code></td>
+        <td><code>setCartItem</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Set Cart Item — Reject Unexpected Extra Property</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>1419.16 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (3):</strong>
+                <div><code>POST https://minishop.ivshcm.com/api/v1/customers</code> &rarr; <strong>201</strong> (297.2ms)</div><div><code>POST https://minishop.ivshcm.com/api/v1/carts</code> &rarr; <strong>201</strong> (298.81ms)</div><div><code>GET https://minishop.ivshcm.com/api/v1/products</code> &rarr; <strong>200</strong> (290.44ms)</div>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;PUT&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/carts/e7b1f4ab-d4f1-40cf-a39a-537255abc87c/items/00000000-0000-4000-8000-000000000104&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;quantity&quot;: 2,
+    &quot;__unexpectedExtraField&quot;: &quot;forbidden&quot;
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;body&quot;,
+          &quot;__unexpectedExtraField&quot;
+        ],
+        &quot;message&quot;: &quot;Extra inputs are not permitted&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-setCartItem-NEG-003</code></td>
+        <td><code>setCartItem</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Set Cart Item — Malformed Path UUID &quot;cartId&quot;</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>2004.03 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (3):</strong>
+                <div><code>POST https://minishop.ivshcm.com/api/v1/customers</code> &rarr; <strong>201</strong> (552.15ms)</div><div><code>POST https://minishop.ivshcm.com/api/v1/carts</code> &rarr; <strong>201</strong> (308.06ms)</div><div><code>GET https://minishop.ivshcm.com/api/v1/products</code> &rarr; <strong>200</strong> (301.05ms)</div>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;PUT&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/carts/invalid-uuid-format/items/00000000-0000-4000-8000-000000000104&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;quantity&quot;: 2
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;path&quot;,
+          &quot;cartId&quot;
+        ],
+        &quot;message&quot;: &quot;Input should be a valid UUID, invalid character: found `i` at 0&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-setCartItem-NEG-004</code></td>
+        <td><code>setCartItem</code></td>
+        <td><span class="cat">NEGATIVE</span></td>
+        <td><strong>Set Cart Item — Non-existent &quot;cartId&quot; Returns 404</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>404</code></td>
+        <td>1502.42 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (3):</strong>
+                <div><code>POST https://minishop.ivshcm.com/api/v1/customers</code> &rarr; <strong>201</strong> (307.57ms)</div><div><code>POST https://minishop.ivshcm.com/api/v1/carts</code> &rarr; <strong>201</strong> (301.9ms)</div><div><code>GET https://minishop.ivshcm.com/api/v1/products</code> &rarr; <strong>200</strong> (286.65ms)</div>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;PUT&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/carts/ab0bfed0-a0c3-4715-8acc-adf1520f1caf/items/00000000-0000-4000-8000-000000000104&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;quantity&quot;: 2
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 404):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;CART_NOT_FOUND&quot;,
+    &quot;message&quot;: &quot;Cart was not found.&quot;,
+    &quot;details&quot;: []
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Returns HTTP 404 Not Found <span style="color:#64748b;">(HTTP status matched 404)</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-setCartItem-POS-001</code></td>
+        <td><code>setCartItem</code></td>
+        <td><span class="cat">POSITIVE</span></td>
+        <td><strong>Set Cart Item — Valid Happy Path</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>200</code></td>
+        <td>1234.28 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (3):</strong>
+                <div><code>POST https://minishop.ivshcm.com/api/v1/customers</code> &rarr; <strong>201</strong> (317.74ms)</div><div><code>POST https://minishop.ivshcm.com/api/v1/carts</code> &rarr; <strong>201</strong> (303.64ms)</div><div><code>GET https://minishop.ivshcm.com/api/v1/products</code> &rarr; <strong>200</strong> (295.06ms)</div>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;PUT&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/carts/77df8b03-4a50-4ada-9387-bdd1b0718d63/items/00000000-0000-4000-8000-000000000104&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;quantity&quot;: 2
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 200):</strong>
+                <pre>{
+  &quot;cartId&quot;: &quot;77df8b03-4a50-4ada-9387-bdd1b0718d63&quot;,
+  &quot;customerId&quot;: &quot;8b4d5955-ef50-4270-8f29-704271ab796b&quot;,
+  &quot;status&quot;: &quot;OPEN&quot;,
+  &quot;items&quot;: [
+    {
+      &quot;productId&quot;: &quot;00000000-0000-4000-8000-000000000104&quot;,
+      &quot;sku&quot;: &quot;BAG-01&quot;,
+      &quot;name&quot;: &quot;Mini Shop Tote Bag&quot;,
+      &quot;quantity&quot;: 2,
+      &quot;unitPrice&quot;: 120000,
+      &quot;lineTotal&quot;: 240000
+    }
+  ],
+  &quot;totalAmount&quot;: 240000,
+  &quot;currency&quot;: &quot;VND&quot;,
+  &quot;createdAt&quot;: &quot;2026-12-12T03:50:40.054438Z&quot;
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; HTTP status equals 200 <span style="color:#64748b;">(HTTP status matched 200)</span></div><div>&#9989; Response includes required field &quot;cartId&quot; <span style="color:#64748b;">(Field $.cartId exists)</span></div><div>&#9989; Response includes required field &quot;customerId&quot; <span style="color:#64748b;">(Field $.customerId exists)</span></div><div>&#9989; Response includes required field &quot;status&quot; <span style="color:#64748b;">(Field $.status exists)</span></div><div>&#9989; Response includes required field &quot;items&quot; <span style="color:#64748b;">(Field $.items exists)</span></div><div>&#9989; Response includes required field &quot;totalAmount&quot; <span style="color:#64748b;">(Field $.totalAmount exists)</span></div><div>&#9989; Response includes required field &quot;currency&quot; <span style="color:#64748b;">(Field $.currency exists)</span></div><div>&#9989; Field &quot;currency&quot; matches constant &quot;VND&quot; <span style="color:#64748b;">($.currency == &quot;VND&quot;)</span></div><div>&#9989; Response time under 10,000 ms <span style="color:#64748b;">(Latency 317.84ms &lt; 10000ms)</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-setCartItem-SEC-001</code></td>
+        <td><code>setCartItem</code></td>
+        <td><span class="cat">SECURITY</span></td>
+        <td><strong>Set Cart Item — Reject SQLi Probe in Path &quot;cartId&quot;</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>422</code></td>
+        <td>553.09 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (0):</strong>
+                <em>None</em>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;PUT&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/carts/'%20OR%20'1'%3D'1/items/0ebc34c6-557c-4640-9d91-b9083779d0df&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;quantity&quot;: 2
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 422):</strong>
+                <pre>{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;VALIDATION_ERROR&quot;,
+    &quot;message&quot;: &quot;Request validation failed&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;location&quot;: [
+          &quot;path&quot;,
+          &quot;cartId&quot;
+        ],
+        &quot;message&quot;: &quot;Input should be a valid UUID, invalid character: found `'` at 0&quot;
+      }
+    ]
+  }
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Validation rejected with HTTP 400 or 422 <span style="color:#64748b;">(HTTP status 422 is in [400, 422])</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>TC-setCartItem-STF-001</code></td>
+        <td><code>setCartItem</code></td>
+        <td><span class="cat">STATEFUL</span></td>
+        <td><strong>Set Cart Item — Idempotency Check (Resend Same PUT Request)</strong></td>
+        <td><span class="badge b-pass">PASS</span></td>
+        <td><code>200</code></td>
+        <td>1797.76 ms</td>
+      </tr>
+      <tr class="detail-row">
+        <td colspan="7">
+          <details>
+            <summary>Inspect Full Runtime Evidence (Setup Chain, Actual Request, Response &amp; Assertions)</summary>
+            <div class="evidence-grid">
+              <div>
+                <strong>Setup Prerequisite Steps (4):</strong>
+                <div><code>POST https://minishop.ivshcm.com/api/v1/customers</code> &rarr; <strong>201</strong> (296.96ms)</div><div><code>POST https://minishop.ivshcm.com/api/v1/carts</code> &rarr; <strong>201</strong> (318.38ms)</div><div><code>GET https://minishop.ivshcm.com/api/v1/products</code> &rarr; <strong>200</strong> (302.34ms)</div><div><code>PUT https://minishop.ivshcm.com/api/v1/carts/baff6a3f-c55c-4e55-a960-d565d3b9a062/items/00000000-0000-4000-8000-000000000104</code> &rarr; <strong>200</strong> (318.64ms)</div>
+                <div style="margin-top:8px;"><strong>Target Request:</strong></div>
+                <pre>{
+  &quot;method&quot;: &quot;PUT&quot;,
+  &quot;url&quot;: &quot;https://minishop.ivshcm.com/api/v1/carts/baff6a3f-c55c-4e55-a960-d565d3b9a062/items/00000000-0000-4000-8000-000000000104&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;
+  },
+  &quot;body&quot;: {
+    &quot;quantity&quot;: 2
+  }
+}</pre>
+              </div>
+              <div>
+                <strong>Target Response (HTTP 200):</strong>
+                <pre>{
+  &quot;cartId&quot;: &quot;baff6a3f-c55c-4e55-a960-d565d3b9a062&quot;,
+  &quot;customerId&quot;: &quot;36affa47-cce3-4b14-9e53-0f8721e19e09&quot;,
+  &quot;status&quot;: &quot;OPEN&quot;,
+  &quot;items&quot;: [
+    {
+      &quot;productId&quot;: &quot;00000000-0000-4000-8000-000000000104&quot;,
+      &quot;sku&quot;: &quot;BAG-01&quot;,
+      &quot;name&quot;: &quot;Mini Shop Tote Bag&quot;,
+      &quot;quantity&quot;: 2,
+      &quot;unitPrice&quot;: 120000,
+      &quot;lineTotal&quot;: 240000
+    }
+  ],
+  &quot;totalAmount&quot;: 240000,
+  &quot;currency&quot;: &quot;VND&quot;,
+  &quot;createdAt&quot;: &quot;2026-12-12T03:50:41.840775Z&quot;
+}</pre>
+                <strong>Assertions:</strong>
+                <div>&#9989; Repeated PUT succeeds idempotently with HTTP 200 <span style="color:#64748b;">(HTTP status matched 200)</span></div>
+              </div>
+            </div>
+          </details>
+        </td>
+      </tr></tbody>
+      </table>
+    </div>
+  </div>
+</body>
+</html>
