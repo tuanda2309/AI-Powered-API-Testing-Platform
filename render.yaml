@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: api-studio-demo
+    runtime: static
+    branch: main
+    rootDir: demo
+    buildCommand: echo "Static demo ready"
+    staticPublishPath: .
+    envVars:
+      - key: SKIP_INSTALL_DEPS
+        value: "true"
