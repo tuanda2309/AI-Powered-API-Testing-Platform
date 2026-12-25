@@ -30,6 +30,8 @@ The live Render configuration is `render-live.yaml`. Create a new Blueprint from
 
 Choose a team password when Render asks for `APP_ACCESS_PASSWORD`. Share that password with the group so members can sign in to the same workspace. Everyone with the password can view and change the shared API specifications, test cases, run history, and AI settings. The current app has one shared workspace rather than separate accounts for each person.
 
+In the Execution Dashboard, **Clear Run History** removes all saved executions and their detailed results for the currently selected API from the shared workspace. The dialog confirms the action before it runs. API specifications, test cases, saved baselines, and the Gemini key are kept.
+
 The Render deployment pauses SECURITY-category test generation and hides that option in the live interface. Other OpenAPI import, test generation, test execution, and report features remain available.
 
 This service uses Render's Free web plan and has no monthly service charge. Free instances sleep after 15 minutes without traffic and can take about a minute to wake. SQLite data, the Gemini key, and settings saved to the service filesystem are lost whenever the instance sleeps, restarts, or redeploys. This makes the free version suitable for trying the real API features, but shared changes are temporary.

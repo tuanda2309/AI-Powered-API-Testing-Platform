@@ -152,6 +152,9 @@ export const api = {
   listRuns: (specId: string) =>
     requestJson<{ runs: TestRunRecord[] }>(`/api/specs/${specId}/runs`),
 
+  clearRuns: (specId: string) =>
+    requestJson<{ deletedRuns: number }>(`/api/specs/${specId}/runs`, { method: 'DELETE' }),
+
   getRun: (runId: string) =>
     requestJson<{ run: TestRunRecord; results: TestResultRecord[] }>(`/api/runs/${runId}`),
 

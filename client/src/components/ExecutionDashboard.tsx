@@ -7,6 +7,7 @@ import {
   XCircle,
   AlertOctagon,
   Activity,
+  Trash2,
 } from 'lucide-react';
 import { api, type CleanSpec } from '../api';
 import { dict, type Lang } from '../i18n';
@@ -33,6 +34,7 @@ interface Props {
   running: boolean;
   onExecuteSuite: (targetBaseUrl: string, operationIds?: string[]) => void;
   onSelectRun: (runId: string) => void;
+  onClearRuns: () => Promise<number>;
   onBaselineLocked: (baseline: BaselineRecord) => void;
 }
 
@@ -45,6 +47,7 @@ export function ExecutionDashboard({
   running,
   onExecuteSuite,
   onSelectRun,
+  onClearRuns,
   onBaselineLocked,
 }: Props) {
   const t = dict[lang];
@@ -59,6 +62,8 @@ export function ExecutionDashboard({
     'Frozen V1 contract execution baseline with dynamic self-provisioned IDs.',
   );
   const [lockMsg, setLockMsg] = useState<string | null>(null);
+  const [clearingRuns, setClearingRuns] = useState(false);
+  const [runHistoryMsg, setRunHistoryMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (activeSpec) {
@@ -98,6 +103,29 @@ export function ExecutionDashboard({
       setLockMsg(`Locked baseline "${res.baseline.name}" (${res.baseline.id}). Ready in Tab 4!`);
     } catch (err) {
       setLockMsg(`Error: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  const handleClearRuns = async () => {
+    if (runs.length === 0 || running || clearingRuns) return;
+    const confirmed = window.confirm(
+      t.clearRunsConfirm
+        .replace('{count}', String(runs.length))
+        .replace('{spec}', activeSpec.title),
+    );
+    if (!confirmed) return;
+
+    setClearingRuns(true);
+    setRunHistoryMsg(null);
+    try {
+      const deletedRuns = await onClearRuns();
+      setRunHistoryMsg(t.runsCleared.replace('{count}', String(deletedRuns)));
+    } catch (err) {
+      setRunHistoryMsg(
+        `${t.clearRunsError}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    } finally {
+      setClearingRuns(false);
     }
   };
 
@@ -158,20 +186,32 @@ export function ExecutionDashboard({
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 justify-end">
             {runs.length > 0 && (
-              <select
-                aria-label="Select historical test run"
-                value={activeRun?.id || ''}
-                onChange={(e) => onSelectRun(e.target.value)}
-                className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-md bg-white"
-              >
-                {runs.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.id} • {r.passed}/{r.total} PASS ({new Date(r.finishedAt).toLocaleTimeString()})
-                  </option>
-                ))}
-              </select>
+              <>
+                <select
+                  aria-label="Select historical test run"
+                  value={activeRun?.id || ''}
+                  onChange={(e) => onSelectRun(e.target.value)}
+                  className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-md bg-white"
+                >
+                  {runs.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.id} • {r.passed}/{r.total} PASS ({new Date(r.finishedAt).toLocaleTimeString()})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={running || clearingRuns}
+                  onClick={handleClearRuns}
+                  className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 border border-rose-200 text-rose-700 text-xs font-semibold rounded-md flex items-center gap-1.5 cursor-pointer"
+                  title={t.clearRunsHint}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  {clearingRuns ? t.clearingRunsBtn : t.clearRunsBtn}
+                </button>
+              </>
             )}
 
             {activeRun && (
@@ -186,6 +226,12 @@ export function ExecutionDashboard({
             )}
           </div>
         </div>
+
+        {runHistoryMsg && (
+          <div role="status" className="text-xs bg-slate-50 border border-slate-200 text-slate-700 rounded px-3 py-2">
+            {runHistoryMsg}
+          </div>
+        )}
 
         {/* Report Export Bar */}
         {activeRun && (

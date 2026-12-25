@@ -541,6 +541,11 @@ export class PlatformStore {
     return rows.map((r) => this.mapRunRow(r));
   }
 
+  deleteTestRunsForSpec(specId: string): number {
+    const result = this.db.prepare('DELETE FROM test_runs WHERE spec_id = ?').run(specId);
+    return Number(result.changes);
+  }
+
   getTestRunWithResults(runId: string): { run: TestRunRecord; results: TestResultRecord[] } | undefined {
     const rRow = this.db
       .prepare('SELECT * FROM test_runs WHERE id = ?')

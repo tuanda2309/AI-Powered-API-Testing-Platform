@@ -564,6 +564,15 @@ export function createApiRouter(store: PlatformStore): Router {
     res.json({ runs: store.listTestRuns(req.params.specId) });
   });
 
+  router.delete('/specs/:specId/runs', (req, res) => {
+    const spec = store.getSpec(req.params.specId);
+    if (!spec) {
+      res.status(404).json({ error: 'Spec not found' });
+      return;
+    }
+    res.json({ deletedRuns: store.deleteTestRunsForSpec(spec.id) });
+  });
+
   router.get('/runs/:runId', (req, res) => {
     const bundle = store.getTestRunWithResults(req.params.runId);
     if (!bundle) {

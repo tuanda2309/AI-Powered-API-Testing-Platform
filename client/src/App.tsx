@@ -185,6 +185,15 @@ export function App() {
     setActiveResults(detail.results);
   };
 
+  const handleClearRuns = async () => {
+    if (!activeSpec) return 0;
+    const result = await api.clearRuns(activeSpec.id);
+    setRuns([]);
+    setActiveRun(null);
+    setActiveResults([]);
+    return result.deletedRuns;
+  };
+
   const handleSaveAiSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     setSettingsError(null);
@@ -456,6 +465,7 @@ export function App() {
             running={running}
             onExecuteSuite={(url, opIds) => handleExecuteSuite(url, opIds)}
             onSelectRun={handleSelectRun}
+            onClearRuns={handleClearRuns}
             onBaselineLocked={(bl) => setBaselines((prev) => [bl, ...prev])}
           />
         )}
