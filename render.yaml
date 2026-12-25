@@ -3,9 +3,11 @@ services:
     name: api-studio-demo
     runtime: static
     branch: main
-    rootDir: demo
-    buildCommand: echo "Static demo ready"
-    staticPublishPath: .
+    rootDir: .
+    buildCommand: npm ci && npm run build:demo
+    staticPublishPath: ./demo/dist
     envVars:
       - key: SKIP_INSTALL_DEPS
         value: "true"
+      - key: NODE_VERSION
+        value: "24.15.0"
