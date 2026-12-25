@@ -2,24 +2,20 @@ services:
   - type: web
     name: api-studio-live
     runtime: node
-    plan: starter
+    plan: free
     region: singapore
     branch: main
     buildCommand: npm ci && npm run build --workspace=client && npm run build --workspace=server
     startCommand: npm run start --workspace=server
     healthCheckPath: /api/health
     autoDeployTrigger: commit
-    disk:
-      name: api-studio-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_VERSION
         value: "24.15.0"
       - key: SQLITE_PATH
-        value: /var/data/platform.sqlite
+        value: /tmp/platform.sqlite
       - key: APP_ENV_FILE
-        value: /var/data/.env
+        value: /tmp/.env
       - key: APP_ACCESS_PASSWORD
         sync: false
       - key: APP_SESSION_SECRET
