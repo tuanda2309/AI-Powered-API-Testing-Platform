@@ -42,6 +42,9 @@ export function App() {
   const [specs, setSpecs] = useState<CleanSpec[]>([]);
   const [activeSpecId, setActiveSpecId] = useState<string>('');
   const [importUrlInput, setImportUrlInput] = useState<string>('');
+  const [deleteCandidate, setDeleteCandidate] = useState<CleanSpec | null>(null);
+  const [deletingSpec, setDeletingSpec] = useState(false);
+  const [deleteSpecError, setDeleteSpecError] = useState('');
 
   const [recipes, setRecipes] = useState<PrerequisiteRecipe[]>([]);
   const [testCases, setTestCases] = useState<TestCase[]>([]);
@@ -174,6 +177,41 @@ export function App() {
       loadSpecData(activeSpecId);
     }
   }, [activeSpecId, loadSpecData]);
+
+  useEffect(() => {
+    if (!deleteCandidate || deletingSpec) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDeleteCandidate(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [deleteCandidate, deletingSpec]);
+
+  const handleDeleteSpec = async () => {
+    if (!deleteCandidate || deletingSpec) return;
+    setDeletingSpec(true);
+    setDeleteSpecError('');
+    try {
+      await api.deleteSpec(deleteCandidate.id);
+      const remaining = specs.filter((spec) => spec.id !== deleteCandidate.id);
+      const next = remaining[0];
+      setSpecs(remaining);
+      setBaselines((items) => items.filter((item) => item.specId !== deleteCandidate.id));
+      setRecipes([]);
+      setTestCases([]);
+      setRuns([]);
+      setActiveRun(null);
+      setActiveResults([]);
+      setActiveSpecId(next?.id ?? '');
+      setImportUrlInput(next?.sourceUrl ?? '');
+      setActiveTab('EXPLORER');
+      setDeleteCandidate(null);
+    } catch (err) {
+      setDeleteSpecError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setDeletingSpec(false);
+    }
+  };
 
   const openSettingsModal = async () => {
     setSettingsError(null);
@@ -361,9 +399,23 @@ export function App() {
                 {specs.map((s) => (
                   <option key={s.id} value={s.id}>
                     {specLabel(s)} ({s.operations.length})
+                    {specs.some((other) => other.id !== s.id && specLabel(other) === specLabel(s))
+                      ? ` · ${s.id.slice(-6)}` : ''}
                   </option>
                 ))}
               </select>
+            )}
+
+            {activeSpec && (
+              <button
+                type="button"
+                disabled={running}
+                onClick={() => { setDeleteSpecError(''); setDeleteCandidate(activeSpec); }}
+                className="inline-flex items-center gap-1.5 rounded-md border border-rose-700 bg-rose-950/60 px-2.5 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-900 disabled:opacity-50"
+              >
+                <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+                {lang === 'vi' ? 'Xóa API' : 'Delete API'}
+              </button>
             )}
 
             {activeSpec && (
@@ -527,6 +579,42 @@ export function App() {
           />
         )}
       </main>
+
+      {deleteCandidate && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-spec-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+        >
+          <div className="w-full max-w-md space-y-4 rounded-lg border border-slate-200 bg-white p-5 text-slate-900 shadow-lg">
+            <h2 id="delete-spec-title" className="text-lg font-bold">
+              {lang === 'vi' ? 'Xóa đặc tả API?' : 'Delete API specification?'}
+            </h2>
+            <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-sm">
+              <p className="font-semibold">{specLabel(deleteCandidate)}</p>
+              <p className="mt-1 break-all font-mono text-xs text-slate-600">{deleteCandidate.id}</p>
+              <p className="mt-1 text-xs text-slate-600">{new Date(deleteCandidate.importedAt).toLocaleString(lang)}</p>
+            </div>
+            <p className="text-sm text-rose-800">
+              {lang === 'vi'
+                ? 'Thao tác này xóa đặc tả, bài test, lịch sử chạy, mốc Baseline và các dự báo liên quan trong workspace dùng chung. Không thể hoàn tác.'
+                : 'This deletes the specification, its tests, run history, baselines and related forecasts from the shared workspace. This cannot be undone.'}
+            </p>
+            {deleteSpecError && <p role="alert" className="text-sm text-rose-700">{deleteSpecError}</p>}
+            <div className="flex justify-end gap-2">
+              <button type="button" autoFocus disabled={deletingSpec} onClick={() => setDeleteCandidate(null)}
+                className="rounded-md border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-50">
+                {lang === 'vi' ? 'Hủy' : 'Cancel'}
+              </button>
+              <button type="button" disabled={deletingSpec} onClick={() => void handleDeleteSpec()}
+                className="rounded-md bg-rose-700 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-800 disabled:opacity-50">
+                {deletingSpec ? (lang === 'vi' ? 'Đang xóa…' : 'Deleting…') : (lang === 'vi' ? 'Xác nhận xóa API' : 'Confirm delete API')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Zero-Cost Hybrid AI Pool Settings Dialog */}
       {showSettings && (

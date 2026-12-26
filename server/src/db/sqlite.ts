@@ -457,7 +457,19 @@ export class PlatformStore {
   }
 
   deleteSpec(specId: string): void {
-    this.db.prepare('DELETE FROM specs WHERE id = ?').run(specId);
+    this.transaction(() => {
+      // Forecasts store their spec IDs in the snapshot rather than foreign keys.
+      // Remove dependent comparisons first to keep the workspace consistent.
+      const related = this.listForecasts().filter((forecast) =>
+        forecast.baseSpecId === specId || forecast.targetSpecId === specId);
+      const deleteComparison = this.db.prepare('DELETE FROM regression_comparisons WHERE forecast_id = ?');
+      const deleteForecast = this.db.prepare('DELETE FROM impact_forecasts WHERE id = ?');
+      for (const forecast of related) {
+        deleteComparison.run(forecast.id);
+        deleteForecast.run(forecast.id);
+      }
+      this.db.prepare('DELETE FROM specs WHERE id = ?').run(specId);
+    });
   }
 
   private mapSpecRow(r: Record<string, unknown>): SpecRecord {

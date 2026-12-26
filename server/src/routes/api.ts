@@ -285,8 +285,16 @@ export function createApiRouter(store: PlatformStore): Router {
   });
 
   router.delete('/specs/:specId', (req, res) => {
-    store.deleteSpec(req.params.specId);
-    res.json({ deleted: true });
+    if (!store.getSpec(req.params.specId)) {
+      res.status(404).json({ error: 'Spec not found' });
+      return;
+    }
+    try {
+      store.deleteSpec(req.params.specId);
+      res.json({ deleted: true });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+    }
   });
 
   // Prerequisite Recipes & Live Chain Verification Probe
