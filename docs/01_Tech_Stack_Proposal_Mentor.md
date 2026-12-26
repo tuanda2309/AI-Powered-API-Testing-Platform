@@ -87,12 +87,14 @@ Một test vẫn có thể đạt dù sử dụng trường vừa thay đổi. V
 | Nhóm dữ liệu | Bảng | Nội dung lưu |
 | --- | --- | --- |
 | Đầu vào | `specs`, `prerequisite_recipes`, `test_cases` | Đặc tả, cách tạo và dọn dữ liệu, mã test và kết quả mong đợi. |
-| Gợi ý của AI | `ai_generation_cache` | Gợi ý đã lưu để dùng lại khi các thao tác API được chọn có cùng cấu trúc như lần trước. |
+| Gợi ý của AI | `ai_generation_cache` | Gợi ý đã lưu để dùng lại khi nội dung yêu cầu và cấu hình model trùng với lần trước. |
 | Lượt chạy | `test_runs`, `test_results`, `baselines` | Thống kê, nhật ký từng bước và mốc kết quả dùng để so sánh. |
 | Hồi quy | `impact_forecasts`, `regression_comparisons` | Dự báo đã khóa, danh sách đã chọn, đề xuất cập nhật và kết quả đối chiếu. |
 
 ## Kết quả đã kiểm chứng
 
 **Mini Shop API Lab** là hệ thống mẫu nhóm dùng để kiểm tra luồng đặt hàng. Ở lượt tham chiếu `run_f4e746d2-9`, cả 55 test sinh theo schema đều đạt. Bộ test đã gọi đủ 10/10 thao tác API trong đặc tả. Để đánh giá độ phủ nghiệp vụ, nhóm cần rà thêm các tình huống của từng thao tác.
+
+**Kiểm thử Hybrid** trên máy chủ Express mẫu gồm 39 test theo schema và 15 test do Gemini 3.5 Flash-Lite sinh. Cả ba lượt Playwright đều đạt 54/54. [Bằng chứng và cách chạy lại](evidence/hybrid-playwright.md)
 
 **Kiểm thử hồi quy** dùng Playwright để kiểm chứng năm thay đổi trên hai máy chủ Express cục bộ. Để nghiệm thu, nhóm cần đối chiếu dự báo đã khóa với kết quả chạy bộ test gốc và tập test đã chọn trên máy chủ cập nhật do mentor cấp.
