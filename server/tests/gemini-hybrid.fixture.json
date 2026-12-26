@@ -1,0 +1,129 @@
+[
+  [
+    {
+      "operationId": "listProducts",
+      "title": "List all products successfully",
+      "description": "Retrieves the complete list of products with a 200 OK status.",
+      "category": "POSITIVE",
+      "pathOverride": "/products",
+      "expectedStatus": 200
+    },
+    {
+      "operationId": "createCustomer",
+      "title": "Create customer successfully",
+      "description": "Creates a customer with valid name and unique email.",
+      "category": "POSITIVE",
+      "bodyJson": "{\"name\": \"John Doe\", \"email\": \"{{$uniqueEmail}}\"}",
+      "expectedStatus": 201
+    },
+    {
+      "operationId": "createCustomer",
+      "title": "Fail to create customer with invalid email format",
+      "description": "Returns 422 when the email format is malformed.",
+      "category": "NEGATIVE",
+      "bodyJson": "{\"name\": \"John Doe\", \"email\": \"not-an-email\"}",
+      "expectedStatus": 422
+    },
+    {
+      "operationId": "createCustomer",
+      "title": "Fail to create customer with name below minimum length",
+      "description": "Returns 422 when the name length violates the minimum constraint of 2 characters.",
+      "category": "BOUNDARY",
+      "bodyJson": "{\"name\": \"J\", \"email\": \"{{$uniqueEmail}}\"}",
+      "expectedStatus": 422
+    },
+    {
+      "operationId": "createCart",
+      "title": "Create cart successfully",
+      "description": "Creates a cart successfully for an existing customer.",
+      "category": "POSITIVE",
+      "bodyJson": "{\"customerId\": \"{{customerId}}\"}",
+      "expectedStatus": 201
+    },
+    {
+      "operationId": "createCart",
+      "title": "Fail to create cart for non-existent customer",
+      "description": "Returns 404 when the customerId does not exist.",
+      "category": "NEGATIVE",
+      "bodyJson": "{\"customerId\": \"{{$randomUuid}}\"}",
+      "expectedStatus": 404
+    },
+    {
+      "operationId": "createCart",
+      "title": "Fail to create cart with invalid UUID format",
+      "description": "Returns 422 when customerId is not a valid UUID.",
+      "category": "BOUNDARY",
+      "bodyJson": "{\"customerId\": \"invalid-uuid\"}",
+      "expectedStatus": 422
+    },
+    {
+      "operationId": "setCartItem",
+      "title": "Set cart item quantity successfully at minimum boundary",
+      "description": "Sets the quantity of a cart item to the minimum allowed value of 1.",
+      "category": "POSITIVE",
+      "pathOverride": "/carts/{{cartId}}/items/{{productId}}",
+      "bodyJson": "{\"quantity\": 1}",
+      "expectedStatus": 200
+    },
+    {
+      "operationId": "setCartItem",
+      "title": "Fail to set cart item quantity below minimum",
+      "description": "Returns 422 when the quantity is below the minimum allowed value of 1.",
+      "category": "BOUNDARY",
+      "pathOverride": "/carts/{{cartId}}/items/{{productId}}",
+      "bodyJson": "{\"quantity\": 0}",
+      "expectedStatus": 422
+    },
+    {
+      "operationId": "setCartItem",
+      "title": "Fail to set cart item quantity for non-existent cart",
+      "description": "Returns 404 when the cartId does not exist.",
+      "category": "NEGATIVE",
+      "pathOverride": "/carts/{{$randomUuid}}/items/{{productId}}",
+      "bodyJson": "{\"quantity\": 5}",
+      "expectedStatus": 404
+    }
+  ],
+  [
+    {
+      "operationId": "createOrder",
+      "title": "Create Order Successfully",
+      "description": "Places an order successfully with a valid cartId and shippingAddress",
+      "category": "POSITIVE",
+      "bodyJson": "{\"cartId\": \"{{cartId}}\", \"shippingAddress\": \"123 Main Street, Apt 4B\"}",
+      "expectedStatus": 201
+    },
+    {
+      "operationId": "createOrder",
+      "title": "Create Order Missing Fields",
+      "description": "Fails to create order when required fields are missing",
+      "category": "NEGATIVE",
+      "bodyJson": "{}",
+      "expectedStatus": 422
+    },
+    {
+      "operationId": "createOrder",
+      "title": "Create Order Shipping Address Too Short",
+      "description": "Fails to create order when shippingAddress is shorter than the minimum length",
+      "category": "BOUNDARY",
+      "bodyJson": "{\"cartId\": \"{{cartId}}\", \"shippingAddress\": \"123\"}",
+      "expectedStatus": 422
+    },
+    {
+      "operationId": "cancelOrder",
+      "title": "Cancel Order Successfully",
+      "description": "Cancels a placed order successfully",
+      "category": "POSITIVE",
+      "pathOverride": "/orders/{{orderId}}/cancel",
+      "expectedStatus": 200
+    },
+    {
+      "operationId": "cancelOrder",
+      "title": "Cancel Non-Existent Order",
+      "description": "Returns 404 when attempting to cancel an order that does not exist",
+      "category": "NEGATIVE",
+      "pathOverride": "/orders/{{$randomUuid}}/cancel",
+      "expectedStatus": 404
+    }
+  ]
+]

@@ -592,13 +592,21 @@ export function computeCoverageMetrics(
   };
 }
 
+export function normalizeTargetBaseUrl(value: string): string {
+  const url = new URL(value.trim());
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
+    throw new Error('Use an HTTP(S) API base URL without credentials, query parameters or fragments.');
+  }
+  return url.href.replace(/\/+$/, '');
+}
+
 export async function executeTestSuite(
   spec: SpecRecord,
   testCases: TestCase[],
   recipes: PrerequisiteRecipe[],
   options: { targetBaseUrl?: string; runId?: string } = {},
 ): Promise<{ run: TestRunRecord; results: TestResultRecord[] }> {
-  const targetBaseUrl = (options.targetBaseUrl?.trim() || spec.baseUrl).replace(/\/+$/, '');
+  const targetBaseUrl = normalizeTargetBaseUrl(options.targetBaseUrl?.trim() || spec.baseUrl);
   const runId = options.runId || `run_${crypto.randomUUID().slice(0, 10)}`;
   const startedAt = new Date().toISOString();
   const recipeMap = new Map<string, PrerequisiteRecipe>(recipes.map((r) => [r.operationId, r]));

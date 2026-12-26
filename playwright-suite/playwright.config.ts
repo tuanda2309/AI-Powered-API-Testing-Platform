@@ -22,7 +22,7 @@ export default defineConfig({
     ['html', { outputFolder: htmlOutputDir, open: 'never' }],
   ],
   use: {
-    baseURL: process.env.PLAYWRIGHT_BASE_URL || 'https://minishop.ivshcm.com',
+    baseURL: process.env.PLAYWRIGHT_BASE_URL,
     extraHTTPHeaders: {
       Accept: 'application/json',
     },

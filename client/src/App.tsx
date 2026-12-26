@@ -581,6 +581,11 @@ export function App() {
             </div>
 
             <form onSubmit={handleSaveAiSettings} className="space-y-3">
+              <p className="text-xs text-slate-600">
+                {lang === 'vi'
+                  ? 'Cấu hình AI dùng chung cho nhóm. Trên Render Free, bạn có thể cần nhập lại sau khi dịch vụ khởi động lại.'
+                  : 'AI settings are shared with the group. On Render Free, you may need to enter them again after a restart.'}
+              </p>
               <div>
                 <label htmlFor="ai-provider" className="block text-xs font-semibold text-slate-700 mb-1">
                   {t.aiProviderLabel}

@@ -34,6 +34,7 @@ import {
 } from '../services/regressionWorkflow.ts';
 import {
   executeTestSuite,
+  normalizeTargetBaseUrl,
   verifyPrerequisiteRecipe,
 } from '../services/testRunner.ts';
 import {
@@ -399,11 +400,19 @@ export function createApiRouter(store: PlatformStore): Router {
         return;
       }
       const { mode, operationIds, preserveExistingAi, forceRefreshAi } = req.body ?? {};
+      if (Array.isArray(operationIds) && !operationIds.length) {
+        res.status(400).json({ error: 'Select at least one operation.' });
+        return;
+      }
       const keepAi = Boolean(preserveExistingAi);
       const existingRecipes = store.listRecipes(spec.id);
       let recipes = existingRecipes;
       const aiOpts = { ...buildAiCallOptions(), forceRefreshAi: Boolean(forceRefreshAi) };
       const hasAi = aiOpts.apiKeys.length > 0 || Boolean(aiOpts.openAiBaseUrl);
+      if (mode === 'AI_ONLY' && !hasAi) {
+        res.status(400).json({ error: 'AI_ONLY requires an AI provider.' });
+        return;
+      }
 
       if (!Array.isArray(operationIds) && spec.rawSpec && (spec.rawSpec.openapi || spec.rawSpec.swagger)) {
         spec = parseOpenApiSpec(spec.rawSpec, {
@@ -482,13 +491,19 @@ export function createApiRouter(store: PlatformStore): Router {
         operationIds: targetOpIds,
       });
 
-      store.replaceGeneratedTests(spec.id, visibleTestCases(result.testCases), targetOpIds, false);
+      const failed = new Set(result.failedOperationIds);
+      const retained = visibleTestCases(store.listTestCases(spec.id)).filter(tc =>
+        failed.has(tc.operationId) && (tc.source === 'AI' || tc.source === 'HYBRID'),
+      );
+      store.transaction(() => store.replaceGeneratedTests(
+        spec.id, [...visibleTestCases(result.testCases), ...retained], targetOpIds, false,
+      ));
 
       res.json({
         testCases: visibleTestCases(store.listTestCases(spec.id)),
         recipes,
         usedAi: result.usedAi,
-        aiNote: result.aiNote,
+        aiNote: retained.length ? `${result.aiNote} Retained ${retained.length} previous AI tests.` : result.aiNote,
       });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
@@ -729,6 +744,13 @@ export function createApiRouter(store: PlatformStore): Router {
         return;
       }
       const { targetBaseUrl, testCaseIds, operationIds, engine } = req.body ?? {};
+      let target: string;
+      try {
+        target = normalizeTargetBaseUrl(targetBaseUrl?.trim() || spec.baseUrl);
+      } catch {
+        res.status(400).json({ error: 'Enter an HTTP(S) API base URL without credentials, query parameters or fragments.' });
+        return;
+      }
       const selectedEngine = engine === 'IN_PROCESS' ? 'IN_PROCESS' : 'PLAYWRIGHT';
 
       let tests = visibleTestCases(store.listTestCases(spec.id));
@@ -756,7 +778,7 @@ export function createApiRouter(store: PlatformStore): Router {
           spec,
           tests,
           recipes,
-          { targetBaseUrl: targetBaseUrl || spec.baseUrl },
+          { targetBaseUrl: target },
         );
         store.transaction(() => store.saveTestRun(run, results, htmlReportDir, { spec, tests, recipes }));
         res.json({ run, results });
@@ -764,7 +786,7 @@ export function createApiRouter(store: PlatformStore): Router {
       }
 
       const { run, results } = await executeTestSuite(spec, tests, recipes, {
-        targetBaseUrl: targetBaseUrl || spec.baseUrl,
+        targetBaseUrl: target,
       });
       run.executionEngine = 'IN_PROCESS';
       store.transaction(() => store.saveTestRun(run, results, undefined, { spec, tests, recipes }));

@@ -4,6 +4,7 @@ import { parseOpenApiSpec } from '../src/services/openapiParser.ts';
 import {
   synthesizePrerequisiteRecipes,
   generateSchemaTestCases,
+  generateHybridTestSuite,
   buildDependencyFootprint,
   toTemplatedPath,
   sanitizeAiPathOverride,
@@ -257,6 +258,64 @@ const SPEC_JSON = {
 };
 
 describe('ST-02: Prerequisite Recipes & Hybrid Schema/AI Test Generator', () => {
+  it('keeps successful AI batches and rejects invalid responses before caching', async (t) => {
+    const spec = parseOpenApiSpec(SPEC_JSON, { sourceUrl: 'http://localhost/openapi.json' });
+    const recipes = synthesizePrerequisiteRecipes(spec);
+    const prompts: string[] = [];
+    const saved: string[] = [];
+    t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+      const prompt = JSON.parse(String(init.body)).messages[1].content;
+      prompts.push(prompt);
+      const items = [{ operationId: 'listProducts', title: 'List', description: 'List products', category: 'POSITIVE', expectedStatus: 200 }];
+      const content = prompts.length === 1 ? JSON.stringify({ items }) : '[';
+      return Response.json({ choices: [{ message: { content } }] });
+    });
+    const options = {
+      provider: 'openai-compatible' as const,
+      openAiBaseUrl: 'http://localhost/v1',
+      apiKeys: [],
+      cacheSave: (key: string) => saved.push(key),
+    };
+    const result = await generateHybridTestSuite(spec, recipes, options);
+    assert.ok(prompts.length > 1);
+    assert.equal(saved.length, 1);
+    assert.equal(result.usedAi, true);
+    assert.equal(result.testCases.filter(tc => tc.source === 'HYBRID').length, 1);
+    assert.ok(result.failedOperationIds?.length);
+    const ops = prompts.flatMap(prompt => JSON.parse(prompt.split('Operations JSON:\n')[1]));
+    assert.equal(ops.length, spec.operations.length);
+    const order = ops.find(op => op.operationId === 'createOrder');
+    assert.ok(order.setupVariables.includes('cartId'));
+    assert.ok(!prompts[0].includes('{{idBook}}'));
+    const fallback = await generateHybridTestSuite(spec, recipes, options);
+    assert.equal(fallback.usedAi, false);
+    assert.ok(fallback.testCases.every(tc => tc.source === 'SCHEMA'));
+    await assert.rejects(generateHybridTestSuite(spec, recipes, {
+      mode: 'AI_ONLY', apiKeys: [], openAiBaseUrl: '',
+    }), /requires an AI provider/);
+  });
+
+  it('uses the created customer ID and distinguishes malformed UUIDs from missing resources', async () => {
+    const spec = parseOpenApiSpec(SPEC_JSON);
+    const recipes = synthesizePrerequisiteRecipes(spec);
+    const responseJson = JSON.stringify([
+      { operationId: 'createCart', title: 'Create cart', description: 'Valid customer', category: 'POSITIVE',
+        bodyJson: '{"customerId":"{{$randomUuid}}"}', expectedStatus: 201 },
+      { operationId: 'cancelOrder', title: 'Invalid ID', description: 'Malformed UUID', category: 'BOUNDARY',
+        pathOverride: '/api/v1/orders/invalid-uuid-format/cancel', expectedStatus: 404 },
+      { operationId: 'cancelOrder', title: 'Missing', description: 'Unknown UUID', category: 'NEGATIVE',
+        pathOverride: '/api/v1/orders/{{$randomUuid}}/cancel', expectedStatus: 404 },
+    ]);
+    const result = await generateHybridTestSuite(spec, recipes, {
+      mode: 'AI_ONLY', apiKeys: ['offline'], operationIds: ['createCart', 'cancelOrder'],
+      cacheLookup: () => ({ responseJson, modelUsed: 'fixture' }),
+    });
+    const [cart, malformed, missing] = result.testCases;
+    assert.deepEqual(cart.request.body, { customerId: '{{customerId}}' });
+    assert.deepEqual(malformed.assertions[0].expected, [400, 422]);
+    assert.equal(missing.assertions[0].expected, 404);
+  });
+
   it('synthesizes state-aware PrerequisiteRecipe for createOrder including setCartItem and cancelOrder teardown', () => {
     const spec = parseOpenApiSpec(SPEC_JSON, { sourceUrl: 'https://minishop.ivshcm.com/openapi.json' });
     const recipes = synthesizePrerequisiteRecipes(spec);

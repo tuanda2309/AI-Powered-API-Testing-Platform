@@ -4,7 +4,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { compileSpecPlaywrightFiles } from './playwrightCompiler.ts';
-import { computeCoverageMetrics } from './testRunner.ts';
+import { computeCoverageMetrics, normalizeTargetBaseUrl } from './testRunner.ts';
 import type {
   PrerequisiteRecipe,
   SpecRecord,
@@ -74,7 +74,7 @@ export async function executeTestSuiteWithPlaywright(
   recipes: PrerequisiteRecipe[],
   options: { targetBaseUrl?: string; runId?: string; persistCompiled?: boolean } = {},
 ): Promise<{ run: TestRunRecord; results: TestResultRecord[]; htmlReportDir?: string }> {
-  const targetBaseUrl = (options.targetBaseUrl?.trim() || spec.baseUrl).replace(/\/+$/, '');
+  const targetBaseUrl = normalizeTargetBaseUrl(options.targetBaseUrl?.trim() || spec.baseUrl);
   const runId = options.runId || `run_${crypto.randomUUID().slice(0, 10)}`;
   const startedAt = new Date().toISOString();
   const enabledTests = testCases.filter((tc) => tc.enabled !== false);
@@ -125,6 +125,7 @@ export async function executeTestSuiteWithPlaywright(
   compileSpecPlaywrightFiles(spec, enabledTests, recipes, tmpRunDir, '../../helpers/apiRuntime');
 
   let results: TestResultRecord[] = [];
+  const orderIndex = new Map(enabledTests.map((t, idx) => [t.id, idx]));
   try {
     const cliResult = await runPlaywrightCli({
       configPath,
@@ -151,7 +152,6 @@ export async function executeTestSuiteWithPlaywright(
       }
 
       // Preserve exact order of enabledTests
-      const orderIndex = new Map(enabledTests.map((t, idx) => [t.id, idx]));
       parsed.sort(
         (a, b) => (orderIndex.get(a.testCaseId) ?? 99999) - (orderIndex.get(b.testCaseId) ?? 99999),
       );
@@ -159,9 +159,9 @@ export async function executeTestSuiteWithPlaywright(
       results = [...latestByTest.values()];
     }
 
-    if (results.length === 0 && enabledTests.length > 0) {
+    if (results.length !== enabledTests.length || results.some(result => !orderIndex.has(result.testCaseId))) {
       throw new Error(
-        `Playwright runner produced 0 test results (exit ${cliResult.exitCode}). ${cliResult.stderr || cliResult.stdout}`.slice(
+        `Playwright returned ${results.length}/${enabledTests.length} expected results (exit ${cliResult.exitCode}). ${cliResult.stderr || cliResult.stdout}`.slice(
           0,
           600,
         ),

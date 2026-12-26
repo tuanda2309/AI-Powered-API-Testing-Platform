@@ -210,7 +210,9 @@ test('Locks a snapshot, verifies five contract changes and compares actual Playw
       assert.match(await report.text(), /shipment-required/);
     }
     for (const id of [comparison.probeRunId, final.adaptedRunId]) {
-      assert.equal((await fetch(platform.url + '/api/runs/' + id + '/playwright-report/index.html')).status, 200);
+      const report = await fetch(platform.url + '/api/runs/' + id + '/playwright-report/index.html');
+      assert.equal(report.status, 200);
+      await report.arrayBuffer();
     }
   } finally {
     await Promise.all([platform.close(), target.close(), base.close()]);

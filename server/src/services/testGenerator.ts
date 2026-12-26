@@ -648,6 +648,7 @@ export interface ZeroCostAiCallOptions {
   openAiApiKey?: string;
   openAiModel?: string;
   timeoutMs?: number;
+  validateResponse?: (items: unknown[]) => void;
   cacheKey?: string;
   operationHash?: string;
   forceRefreshAi?: boolean;
@@ -697,29 +698,29 @@ async function callOpenAiCompatibleJson(
       }),
     });
     if (!resp.ok) {
-      const errText = await resp.text();
-      throw new Error(`OpenAI-compatible HTTP ${resp.status}: ${errText.slice(0, 200)}`);
+      throw new Error(`OpenAI-compatible HTTP ${resp.status}`);
     }
     const payload = (await resp.json()) as {
       choices?: Array<{ message?: { content?: string } }>;
     };
     const content = payload.choices?.[0]?.message?.content?.trim() || '[]';
-    try {
-      const parsed = JSON.parse(content) as unknown;
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        const obj = parsed as Record<string, unknown>;
-        if (Array.isArray(obj.items)) return JSON.stringify(obj.items);
-        if (Array.isArray(obj.tests)) return JSON.stringify(obj.tests);
-        const firstArr = Object.values(obj).find((v) => Array.isArray(v));
-        if (firstArr) return JSON.stringify(firstArr);
-      }
-    } catch {
-      // return raw content
-    }
-    return content;
+    const parsed = JSON.parse(content);
+    return Array.isArray(parsed) ? content : JSON.stringify(parsed?.items ?? parsed?.tests ?? parsed);
   } finally {
     clearTimeout(timer);
   }
+}
+
+function resolveProviders(options: ZeroCostAiCallOptions) {
+  const keys = options.apiKeys ?? (options.apiKey !== undefined
+    ? [options.apiKey]
+    : [process.env.GEMINI_API_KEY, ...(process.env.GEMINI_API_KEYS ?? '').split(/[\r\n,;]+/)]);
+  return {
+    keys: [...new Set(keys.map(key => key?.trim()).filter((key): key is string => Boolean(key)))],
+    openAiBaseUrl: (options.openAiBaseUrl ?? process.env.OPENAI_COMPAT_BASE_URL ?? '').trim(),
+    openAiApiKey: (options.openAiApiKey ?? process.env.OPENAI_COMPAT_API_KEY ?? '').trim(),
+    openAiModel: (options.openAiModel ?? process.env.OPENAI_COMPAT_MODEL)?.trim() || 'llama-3.3-70b-versatile',
+  };
 }
 
 export async function runZeroCostAiStructuredJson(
@@ -729,29 +730,26 @@ export async function runZeroCostAiStructuredJson(
 ): Promise<{ text: string; modelUsed: string; cached: boolean }> {
   const timeoutMs = options.timeoutMs ?? 25000;
 
-  // Layer 1: 0-Token Operation Schema SHA-256 Cache
+  function validateResponse(text: string) {
+    const items: unknown = JSON.parse(text);
+    if (!Array.isArray(items)) throw new Error('Expected an AI response array.');
+    options.validateResponse?.(items);
+  }
+
+  // Ignore invalid entries written by earlier versions.
   if (!options.forceRefreshAi && options.cacheKey && options.cacheLookup) {
     const hit = options.cacheLookup(options.cacheKey);
     if (hit) {
-      return { text: hit.responseJson, modelUsed: hit.modelUsed, cached: true };
+      try {
+        validateResponse(hit.responseJson);
+        return { text: hit.responseJson, modelUsed: hit.modelUsed, cached: true };
+      } catch {
+        // Request a fresh response below.
+      }
     }
   }
 
-  const keys = Array.from(
-    new Set(
-      [
-        ...(options.apiKeys ?? []),
-        options.apiKey?.trim() || '',
-        ...(process.env.GEMINI_API_KEYS || '').split(/[\r\n,;]+/).map((k) => k.trim()),
-        process.env.GEMINI_API_KEY?.trim() || '',
-      ].filter(Boolean),
-    ),
-  );
-
-  const openAiBaseUrl = options.openAiBaseUrl?.trim() || process.env.OPENAI_COMPAT_BASE_URL?.trim() || '';
-  const openAiApiKey = options.openAiApiKey?.trim() || process.env.OPENAI_COMPAT_API_KEY?.trim() || '';
-  const openAiModel =
-    options.openAiModel?.trim() || process.env.OPENAI_COMPAT_MODEL?.trim() || 'llama-3.3-70b-versatile';
+  const { keys, openAiBaseUrl, openAiApiKey, openAiModel } = resolveProviders(options);
   const errors: string[] = [];
 
   // Optional primary OpenAI-compatible provider (e.g. Local Ollama or Groq Free Tier)
@@ -765,12 +763,13 @@ export async function runZeroCostAiStructuredJson(
         timeoutMs,
       );
       const label = `openai-compat:${openAiModel}`;
+      validateResponse(text);
       if (options.cacheKey && options.operationHash && options.cacheSave) {
         options.cacheSave(options.cacheKey, options.operationHash, text, label);
       }
       return { text, modelUsed: label, cached: false };
     } catch (err) {
-      errors.push(err instanceof Error ? err.message : String(err));
+      errors.push('OpenAI-compatible request failed or returned invalid JSON.');
     }
   }
 
@@ -800,13 +799,13 @@ export async function runZeroCostAiStructuredJson(
           },
         );
         const text = interaction.output_text || '[]';
+        validateResponse(text);
         if (options.cacheKey && options.operationHash && options.cacheSave) {
           options.cacheSave(options.cacheKey, options.operationHash, text, modelName);
         }
         return { text, modelUsed: modelName, cached: false };
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        errors.push(`${modelName}[key#${kIdx + 1}]: ${msg}`);
+        errors.push(`${modelName}[key#${kIdx + 1}]: request failed or returned invalid JSON.`);
         // Immediately rotate on 429 quota / 503 overload / timeout without wasting retries
       }
     }
@@ -823,12 +822,13 @@ export async function runZeroCostAiStructuredJson(
         timeoutMs,
       );
       const label = `openai-compat:${openAiModel}`;
+      validateResponse(text);
       if (options.cacheKey && options.operationHash && options.cacheSave) {
         options.cacheSave(options.cacheKey, options.operationHash, text, label);
       }
       return { text, modelUsed: label, cached: false };
     } catch (err) {
-      errors.push(err instanceof Error ? err.message : String(err));
+      errors.push('OpenAI-compatible request failed or returned invalid JSON.');
     }
   }
 
@@ -840,12 +840,8 @@ export async function refineRecipesWithAi(
   baseRecipes: PrerequisiteRecipe[],
   options: ZeroCostAiCallOptions = {},
 ): Promise<{ recipes: PrerequisiteRecipe[]; usedAi: boolean; note?: string }> {
-  const hasAnyProvider =
-    Boolean(options.apiKey?.trim()) ||
-    Boolean(options.apiKeys && options.apiKeys.length > 0) ||
-    Boolean(options.openAiBaseUrl?.trim()) ||
-    Boolean(process.env.GEMINI_API_KEY?.trim()) ||
-    Boolean(process.env.GEMINI_API_KEYS?.trim());
+  const providers = resolveProviders(options);
+  const hasAnyProvider = providers.keys.length > 0 || Boolean(providers.openAiBaseUrl);
   const statefulOps = spec.operations.filter((o) => o.hasConflict409 || o.stateHints.length > 0);
   if (!hasAnyProvider || statefulOps.length === 0) {
     return { recipes: baseRecipes, usedAi: false };
@@ -897,6 +893,13 @@ All Operations Catalog: ${JSON.stringify(allOpsCatalog)}`;
       {
         ...options,
         timeoutMs: options.timeoutMs ?? 18000,
+        validateResponse: items => {
+          if (!items.length || items.some(item => {
+            const row = item as { operationId?: string; missingSetupOpIds?: unknown[] };
+            return !row || !statefulOps.some(op => op.operationId === row.operationId) ||
+              !Array.isArray(row.missingSetupOpIds) || row.missingSetupOpIds.some(id => typeof id !== 'string');
+          })) throw new Error('Invalid recipe response.');
+        },
         cacheKey: `recipes:${combinedHash}`,
         operationHash: combinedHash,
       },
@@ -916,9 +919,7 @@ All Operations Catalog: ${JSON.stringify(allOpsCatalog)}`;
             !rcp.steps.some((s) => s.operationId === op!.operationId),
         );
       if (validNewOps.length === 0) {
-        return statefulOps.some((o) => o.operationId === rcp.operationId)
-          ? { ...rcp, source: 'HYBRID' as const }
-          : rcp;
+        return patchMap.has(rcp.operationId) ? { ...rcp, source: 'HYBRID' as const } : rcp;
       }
       const extraSteps = validNewOps.map((op) => makeStepFromOperation(op, 'AI Setup'));
       const mergedSteps = [...rcp.steps, ...extraSteps];
@@ -1819,17 +1820,15 @@ export async function generateHybridTestSuite(
   testCases: TestCase[];
   usedAi: boolean;
   aiNote?: string;
+  failedOperationIds?: string[];
 }> {
   const mode = options.mode || 'HYBRID';
-  const hasAnyProvider =
-    Boolean(options.apiKey?.trim()) ||
-    Boolean(options.apiKeys && options.apiKeys.length > 0) ||
-    Boolean(options.openAiBaseUrl?.trim()) ||
-    Boolean(process.env.GEMINI_API_KEY?.trim()) ||
-    Boolean(process.env.GEMINI_API_KEYS?.trim());
+  const providers = resolveProviders(options);
+  const hasAnyProvider = providers.keys.length > 0 || Boolean(providers.openAiBaseUrl);
 
+  if (mode === 'AI_ONLY' && !hasAnyProvider) throw new Error('AI_ONLY requires an AI provider.');
   const schemaTests =
-    mode === 'AI_ONLY' && hasAnyProvider
+    mode === 'AI_ONLY'
       ? []
       : generateSchemaTestCases(spec, recipes, options.operationIds);
 
@@ -1848,10 +1847,12 @@ export async function generateHybridTestSuite(
       ? spec.operations.filter((o) => options.operationIds!.includes(o.operationId))
       : spec.operations;
     if (targetOps.length === 0) {
+      if (mode === 'AI_ONLY') throw new Error('No matching operations for AI_ONLY.');
       return { testCases: schemaTests, usedAi: false };
     }
 
-    const compactOps = targetOps.map((o) => ({
+    const recipeMap = new Map(recipes.map(r => [r.operationId, r]));
+    const compactOps = targetOps.map(o => ({
       operationId: o.operationId,
       method: o.method,
       path: o.path,
@@ -1862,52 +1863,27 @@ export async function generateHybridTestSuite(
       bodyFields: o.bodyFields,
       disallowAdditionalProperties: o.disallowAdditionalProperties,
       responseStatuses: o.responseStatuses,
+      setupVariables: [...new Set(recipeMap.get(o.operationId)?.steps.flatMap(
+        step => step.extractions.map(e => e.variableName),
+      ))],
     }));
 
-    const opsFingerprint = crypto
-      .createHash('sha256')
-      .update(targetOps.map((o) => `${o.operationId}:${computeOperationSchemaHash(o)}`).join('|'))
-      .digest('hex')
-      .slice(0, 16);
+    const batches: (typeof compactOps)[] = [];
+    let batch: typeof compactOps = [];
+    let bytes = 0;
+    for (const op of compactOps) {
+      const size = Buffer.byteLength(JSON.stringify(op)) + 1;
+      if (batch.length && (batch.length >= 4 || bytes + size > 16000)) {
+        batches.push(batch);
+        batch = [];
+        bytes = 0;
+      }
+      batch.push(op);
+      bytes += size;
+    }
+    if (batch.length) batches.push(batch);
 
-    const prompt = `You are a Senior API Contract Test Architect.
-Generate concise, high-value semantic API test cases across POSITIVE, NEGATIVE, and BOUNDARY categories for the following OpenAPI operations (1 to 2 test cases per operation, ensuring all three categories POSITIVE, NEGATIVE, and BOUNDARY are represented across the suite).
-Rules:
-1. If you supply "pathOverride", it MUST include the FULL endpoint path starting with "/" (matching op.path structure, e.g. "/api/v1/products?sku=MUG-01" or "/api/v1/orders/{{$randomUuid}}"). NEVER return bare IDs like "1" and NEVER include "{{baseUrl}}" or "https://...".
-2. Use template placeholders matching setup variables: {{productId}}, {{customerId}}, {{categoryId}}, {{cartId}}, {{orderId}}, {{id}}, {{idBook}}, {{petId}}, {{$uniqueEmail}}, {{$randomUuid}}, {{$runId}}.
-3. For POSITIVE tests (and valid BOUNDARY tests at exact min/max limits), expectedStatus MUST be chosen from that operation's 2xx responseStatuses list (201 if listed, else 200).
-4. For invalid NEGATIVE or out-of-range BOUNDARY tests (missing required field, malformed format, value < minimum or > maximum), set expectedStatus to 422 (or 400); for non-existent resource lookup using {{$randomUuid}}, set expectedStatus to 404 ONLY if "404" is in responseStatuses.
-5. Keep JSON array fields (such as photoUrls or array request bodies) strictly as JSON arrays, never strings; for non-201 POST endpoints with an integer id property, include a positive integer id.
-6. Because each AI test executes a single target HTTP call on top of the operation's standard happy-path setup recipe, do NOT generate multi-step 409 state-conflict scenarios (like duplicate email, empty cart checkout, or double cancellation) that require altered setup histories.
-Operations JSON:
-${JSON.stringify(compactOps)}`;
-
-    const aiRes = await runZeroCostAiStructuredJson(
-      prompt,
-      {
-        type: 'array',
-        items: {
-          type: 'object',
-          required: ['operationId', 'title', 'description', 'category', 'expectedStatus'],
-          properties: {
-            operationId: { type: 'string' },
-            title: { type: 'string' },
-            description: { type: 'string' },
-            category: { type: 'string', enum: ['POSITIVE', 'NEGATIVE', 'BOUNDARY', 'STATEFUL', 'SECURITY'] },
-            pathOverride: { type: 'string' },
-            bodyJson: { type: 'string' },
-            expectedStatus: { type: 'integer' },
-          },
-        },
-      },
-      {
-        ...options,
-        cacheKey: `suite:${opsFingerprint}`,
-        operationHash: opsFingerprint,
-      },
-    );
-
-    const parsedAi = JSON.parse(aiRes.text) as Array<{
+    type AiCase = {
       operationId: string;
       title: string;
       description: string;
@@ -1915,9 +1891,73 @@ ${JSON.stringify(compactOps)}`;
       pathOverride?: string;
       bodyJson?: string;
       expectedStatus: number;
-    }>;
+    };
 
-    const recipeMap = new Map(recipes.map((r) => [r.operationId, r]));
+    const parsedAi: AiCase[] = [];
+    const sources: string[] = [];
+    const failedOperationIds: string[] = [];
+    for (const batch of batches) {
+      const prompt = `You are a Senior API Contract Test Architect.
+Generate concise, high-value semantic API test cases across POSITIVE, NEGATIVE, and BOUNDARY categories for the following OpenAPI operations (up to 3 cases per operation, covering each of the three categories where supported).
+Rules:
+1. If you supply "pathOverride", it MUST include the FULL endpoint path starting with "/" (matching op.path structure, e.g. "/api/v1/products?sku=MUG-01" or "/api/v1/orders/{{$randomUuid}}"). NEVER return bare IDs like "1" and NEVER include "{{baseUrl}}" or "https://...".
+2. Use only the setupVariables listed for the current operation, with double braces, or built-in variables {{$uniqueEmail}}, {{$randomUuid}}, {{$runId}}.
+3. For POSITIVE tests (and valid BOUNDARY tests at exact min/max limits), expectedStatus MUST be chosen from that operation's 2xx responseStatuses list (201 if listed, else 200).
+4. For invalid NEGATIVE or out-of-range BOUNDARY tests (missing required field, malformed format, value < minimum or > maximum), set expectedStatus to 422 (or 400); for non-existent resource lookup using {{$randomUuid}}, set expectedStatus to 404 ONLY if "404" is in responseStatuses.
+5. Keep JSON array fields (such as photoUrls or array request bodies) strictly as JSON arrays, never strings; for non-201 POST endpoints with an integer id property, include a positive integer id.
+6. Because each AI test executes a single target HTTP call on top of the operation's standard happy-path setup recipe, do NOT generate multi-step 409 state-conflict scenarios (like duplicate email, empty cart checkout, or double cancellation) that require altered setup histories.
+Operations JSON:
+${JSON.stringify(batch)}`;
+      const hash = crypto.createHash('sha256').update(JSON.stringify([
+        prompt, options.provider, options.model, providers.openAiModel, providers.openAiBaseUrl,
+      ])).digest('hex');
+      const ids = new Set(batch.map(op => op.operationId));
+      try {
+        const aiRes = await runZeroCostAiStructuredJson(
+          prompt,
+          {
+            type: 'array',
+            items: {
+              type: 'object',
+              required: ['operationId', 'title', 'description', 'category', 'expectedStatus'],
+              properties: {
+                operationId: { type: 'string' },
+                title: { type: 'string' },
+                description: { type: 'string' },
+                category: { type: 'string', enum: ['POSITIVE', 'NEGATIVE', 'BOUNDARY', 'STATEFUL', 'SECURITY'] },
+                pathOverride: { type: 'string' },
+                bodyJson: { type: 'string' },
+                expectedStatus: { type: 'integer' },
+              },
+            },
+          },
+          {
+            ...options,
+            cacheKey: `suite:${hash}`,
+            operationHash: hash,
+            validateResponse: items => {
+              if (!items.length) throw new Error('Empty AI response.');
+              for (const item of items) {
+                const row = item as AiCase;
+                if (!row || !ids.has(row.operationId) || typeof row.title !== 'string' ||
+                    !row.title.trim() || typeof row.description !== 'string' ||
+                    !['POSITIVE', 'NEGATIVE', 'BOUNDARY', 'STATEFUL', 'SECURITY'].includes(row.category) ||
+                    !Number.isInteger(row.expectedStatus) || row.expectedStatus < 100 || row.expectedStatus > 599 ||
+                    (row.pathOverride !== undefined && typeof row.pathOverride !== 'string') ||
+                    (row.bodyJson !== undefined && typeof row.bodyJson !== 'string')) {
+                  throw new Error('Invalid AI test case.');
+                }
+                if (row.bodyJson) JSON.parse(row.bodyJson);
+              }
+            },
+          },
+        );
+        parsedAi.push(...JSON.parse(aiRes.text) as AiCase[]);
+        sources.push(`${aiRes.modelUsed} (${aiRes.cached ? 'cache' : 'live'})`);
+      } catch {
+        failedOperationIds.push(...ids);
+      }
+    }
     const opMap = new Map(spec.operations.map((o) => [o.operationId, o]));
     const now = new Date().toISOString();
     const merged = [...schemaTests];
@@ -1926,25 +1966,16 @@ ${JSON.stringify(compactOps)}`;
       const op = opMap.get(item.operationId);
       if (!op) continue;
       const recipe = recipeMap.get(op.operationId);
-      const cat: TestCategory = ['POSITIVE', 'NEGATIVE', 'BOUNDARY', 'STATEFUL', 'SECURITY'].includes(item.category)
-        ? item.category
-        : 'POSITIVE';
+      const cat = item.category;
 
       const existingCount = merged.filter(
         (t) => t.operationId === op.operationId && t.category === cat,
       ).length;
       const stableId = `TC-${op.operationId}-${CAT_SHORT[cat]}-${String(existingCount + 1).padStart(3, '0')}`;
 
-      let parsedBody: unknown = buildValidBody(op);
-      if (item.bodyJson) {
-        try {
-          parsedBody = JSON.parse(item.bodyJson);
-        } catch {
-          // fallback to synthesized valid body
-        }
-      }
+      const parsedBody: unknown = item.bodyJson ? JSON.parse(item.bodyJson) : buildValidBody(op);
 
-      const normalizedPath = item.pathOverride
+      let normalizedPath = item.pathOverride
         ? sanitizeAiPathOverride(op.path, item.pathOverride)
         : toTemplatedPath(op.path);
 
@@ -1952,6 +1983,24 @@ ${JSON.stringify(compactOps)}`;
       const extractedNames = new Set(
         recipeSteps.flatMap((s) => s.extractions.map((e) => e.variableName)),
       );
+      const expects2xx = item.expectedStatus >= 200 && item.expectedStatus < 300;
+      const pathOnly = normalizedPath.split('?')[0];
+      const segments = pathOnly.split('/');
+      const pathTemplate = op.path.split('/');
+      if (expects2xx) {
+        pathTemplate.forEach((segment, index) => {
+          const name = segment.match(/^\{([^}]+)\}$/)?.[1];
+          if (name && extractedNames.has(name)) segments[index] = `{{${name}}}`;
+        });
+        normalizedPath = segments.join('/') + normalizedPath.slice(pathOnly.length);
+        if (parsedBody && typeof parsedBody === 'object' && !Array.isArray(parsedBody)) {
+          for (const field of op.bodyFields) {
+            if (extractedNames.has(field.name) && (field.required || field.name in parsedBody)) {
+              (parsedBody as Record<string, unknown>)[field.name] = `{{${field.name}}}`;
+            }
+          }
+        }
+      }
       const requestBlob = JSON.stringify({ p: normalizedPath, b: parsedBody });
       const usesSetupVars = Array.from(requestBlob.matchAll(/\{\{([^}]+)\}\}/g)).some((m) =>
         extractedNames.has(m[1].trim()),
@@ -1970,12 +2019,19 @@ ${JSON.stringify(compactOps)}`;
           ? fillOrphanPlaceholders(parsedBody, providedVars, op)
           : undefined;
 
-      const expects2xx = item.expectedStatus >= 200 && item.expectedStatus < 300;
-      const resolvedExpectedStatus = expects2xx
+      const malformedUuid = pathTemplate.some((segment, index) => {
+        const field = op.pathParams.find(p => segment === `{${p.name}}` && p.format === 'uuid');
+        return field && segments[index] && !segments[index].includes('{{') &&
+          !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(segments[index]);
+      });
+      let resolvedExpectedStatus = expects2xx
         ? op.responseStatuses.includes(String(item.expectedStatus))
           ? item.expectedStatus
           : pickSuccessStatus(op)
         : item.expectedStatus;
+      if (resolvedExpectedStatus === 404 && malformedUuid && op.responseStatuses.includes('422')) {
+        resolvedExpectedStatus = 422;
+      }
 
       const aiAssertions: TestAssertion[] =
         resolvedExpectedStatus === 400 || resolvedExpectedStatus === 422
@@ -2028,19 +2084,27 @@ ${JSON.stringify(compactOps)}`;
       attachSchemaAssertions: true,
     });
 
-    const aiCount = validatedBundle.testCases.length - schemaTests.length;
-    const cacheTag = aiRes.cached ? ' [0-token SHA-256 Cache Hit]' : '';
-    return {
-      testCases: validatedBundle.testCases,
-      usedAi: true,
-      aiNote: `Generated ${schemaTests.length} schema-rule tests + ${aiCount} AI (${aiRes.modelUsed}) tests${cacheTag} • Validated: ${validatedBundle.summary.validCount}/${validatedBundle.summary.total}.`,
-    };
+    const testCases = validatedBundle.testCases.filter(tc => tc.source === 'SCHEMA' || tc.validation?.valid);
+    const aiCount = testCases.filter(tc => tc.source === 'HYBRID' || tc.source === 'AI').length;
+    if (mode === 'AI_ONLY' && !aiCount) throw new Error('AI_ONLY produced no valid AI tests.');
+    if (mode === 'AI_ONLY' && failedOperationIds.length) {
+      throw new Error(`AI_ONLY failed for ${failedOperationIds.join(', ')}. Existing tests were preserved.`);
+    }
+    const skipped = merged.length - testCases.length;
+    const details = [
+      `Generated ${schemaTests.length} schema tests + ${aiCount} validated AI tests.`,
+      sources.length ? `Responses: ${sources.join(', ')}.` : '',
+      failedOperationIds.length ? `Failed operations: ${failedOperationIds.join(', ')}.` : '',
+      skipped ? `Rejected ${skipped} invalid AI tests.` : '',
+    ];
+    return { testCases, usedAi: aiCount > 0, aiNote: details.filter(Boolean).join(' '), failedOperationIds };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if (mode === 'AI_ONLY') throw err;
     return {
       testCases: schemaTests,
       usedAi: false,
+      failedOperationIds: options.operationIds ?? spec.operations.map(op => op.operationId),
       aiNote: `AI call failed (${msg}); fell back cleanly to ${schemaTests.length} validated Schema-Rule tests.`,
     };
   }

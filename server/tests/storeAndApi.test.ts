@@ -1,8 +1,29 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { PlatformStore } from '../src/db/sqlite.ts';
 import { createApp } from '../src/app.ts';
+
+it('keeps AI settings in memory and preserves the environment file', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bench-settings-'));
+  const env = path.join(dir, '.env');
+  const original = 'SQLITE_PATH=custom.db\nOTHER=keep\n';
+  fs.writeFileSync(env, original);
+  const store = new PlatformStore(path.join(dir, 'custom.db'));
+  try {
+    store.setAiSettings({ apiKeys: 'fake-a,fake-b' });
+    assert.equal(store.getAiSettings().keyPoolSize, 2);
+    store.setAiSettings({ clearKey: true });
+    assert.deepEqual(store.getRawGeminiConfig().apiKeys, []);
+    assert.equal(fs.readFileSync(env, 'utf8'), original);
+  } finally {
+    store.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 const SAMPLE_SPEC = {
   openapi: '3.1.0',
@@ -35,7 +56,7 @@ const SAMPLE_SPEC = {
   },
 };
 
-describe('ST-04: SQLite 6-Table Store, Baseline Lock, Exporters & Express API', () => {
+describe('ST-04: SQLite Store, Baseline Lock, Exporters & Express API', () => {
   let targetMock: http.Server;
   let targetUrl = '';
   let apiServer: http.Server;

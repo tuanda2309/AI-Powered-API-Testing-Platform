@@ -215,7 +215,9 @@ export async function executeApiStep(
   step: RuntimeStep,
   baseUrlOverride?: string,
 ): Promise<{ trace: RuntimeStepTrace; unresolvedVars: string[] }> {
-  const base = (baseUrlOverride || process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:3001').replace(/\/+$/, '');
+  const target = baseUrlOverride || process.env.PLAYWRIGHT_BASE_URL;
+  if (!target) throw new Error('Set PLAYWRIGHT_BASE_URL to the API server before running the suite.');
+  const base = target.replace(/\/+$/, '');
   const pathRes = resolveTemplate(step.path, ctx.variables);
   const queryRes = resolveTemplate(step.query ?? {}, ctx.variables);
   const headerRes = resolveTemplate(step.headers ?? {}, ctx.variables);
@@ -600,7 +602,7 @@ export async function runPlaywrightContractTest(params: {
     if (needsSetup) {
       await test.step(`Setup Prerequisites (${setupSteps.length} step${setupSteps.length > 1 ? 's' : ''})`, async () => {
         for (const step of setupSteps) {
-          const { trace } = await executeApiStep(request, ctx, 'SETUP', step);
+          const { trace } = await executeApiStep(request, ctx, 'SETUP', step, testInfo.project.use.baseURL);
           ctx.setupTrace.push(trace);
           if (!trace.success) {
             ctx.verdict = 'SETUP_ERROR';
@@ -618,7 +620,7 @@ export async function runPlaywrightContractTest(params: {
           id: `target_${meta.testCaseId}`,
           label: `Target: ${targetRequest.method} ${targetRequest.path}`,
           operationId: meta.operationId,
-        });
+        }, testInfo.project.use.baseURL);
         ctx.targetTrace = trace;
         if (unresolvedVars.length > 0 || !trace.response) {
           ctx.verdict = 'SETUP_ERROR';
@@ -646,7 +648,7 @@ export async function runPlaywrightContractTest(params: {
           const checkPath = resolveTemplate(td.path, ctx.variables);
           const checkBody = resolveTemplate(td.body, ctx.variables);
           if (checkPath.unresolved.length === 0 && checkBody.unresolved.length === 0) {
-            const { trace } = await executeApiStep(request, ctx, 'TEARDOWN', td);
+            const { trace } = await executeApiStep(request, ctx, 'TEARDOWN', td, testInfo.project.use.baseURL);
             ctx.teardownTrace.push(trace);
           }
         }

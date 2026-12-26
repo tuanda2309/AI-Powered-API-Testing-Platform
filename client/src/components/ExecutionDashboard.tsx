@@ -87,6 +87,7 @@ export function ExecutionDashboard({
     );
   }
 
+  const targetChanged = targetUrl.trim().replace(/\/+$/, '') !== activeSpec.baseUrl.replace(/\/+$/, '');
   const handleLockBaseline = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeRun) return;
@@ -146,7 +147,7 @@ export function ExecutionDashboard({
             </label>
             <input
               id="exec-target-url"
-              type="text"
+              type="url"
               value={targetUrl}
               onChange={(e) => setTargetUrl(e.target.value)}
               className="px-3 py-1.5 text-xs font-mono border border-slate-300 rounded-md min-w-[250px]"
@@ -168,10 +169,13 @@ export function ExecutionDashboard({
 
             <button
               type="button"
-              disabled={running}
-              onClick={() =>
-                onExecuteSuite(targetUrl, opFilter === 'ALL' ? undefined : [opFilter])
-              }
+              disabled={running || !targetUrl.trim()}
+              onClick={() => {
+                if (targetChanged && !window.confirm(lang === 'vi'
+                  ? `Đích chạy khác đặc tả (${activeSpec.baseUrl}). Kiểm tra máy chủ và tiền tố đường dẫn trước khi chạy trên ${targetUrl}.`
+                  : `The target differs from the specification (${activeSpec.baseUrl}). Check the host and path prefix before running against ${targetUrl}.`)) return;
+                onExecuteSuite(targetUrl, opFilter === 'ALL' ? undefined : [opFilter]);
+              }}
               className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold rounded-md flex items-center gap-1.5 cursor-pointer"
             >
               <Play className="w-3.5 h-3.5" />

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import http from 'node:http';
 import { inflateRawSync } from 'node:zlib';
 import express from 'express';
@@ -8,8 +9,13 @@ import { PlatformStore } from '../src/db/sqlite.ts';
 import { createApp } from '../src/app.ts';
 import {
   computeOperationSchemaHash,
+  generateHybridTestSuite,
+  synthesizePrerequisiteRecipes,
   runZeroCostAiStructuredJson,
 } from '../src/services/testGenerator.ts';
+import { parseOpenApiSpec } from '../src/services/openapiParser.ts';
+import { executeTestSuiteWithPlaywright } from '../src/services/playwrightRunner.ts';
+import { executeTestSuite } from '../src/services/testRunner.ts';
 import { validateTestCaseContract } from '../src/services/contractValidator.ts';
 import type { SpecRecord, TestCase } from '../../shared/types.ts';
 
@@ -522,6 +528,40 @@ test('Stage 1 Zero-Cost AI Pool: SHA-256 cache serves 0-token hits cleanly', asy
   }
 });
 
+test('Hybrid suite replays Gemini responses and matches three Playwright runs on the same target', async (t) => {
+  const target = await startEphemeralMockTarget();
+  try {
+    const spec = parseOpenApiSpec(buildMockOpenApiSpec('v1', target.baseUrl));
+    const recipes = synthesizePrerequisiteRecipes(spec);
+    const responses = JSON.parse(fs.readFileSync(new URL('./gemini-hybrid.fixture.json', import.meta.url), 'utf8'));
+    const noNetwork = t.mock.method(globalThis, 'fetch', () => {
+      throw new Error('Unexpected network call during replay');
+    });
+    const result = await generateHybridTestSuite(spec, recipes, {
+      apiKeys: ['offline-fixture'],
+      openAiBaseUrl: '',
+      model: 'gemini-3.5-flash-lite',
+      cacheLookup: () => ({ responseJson: JSON.stringify(responses.shift()), modelUsed: 'gemini-3.5-flash-lite' }),
+    });
+    noNetwork.mock.restore();
+    assert.equal(noNetwork.mock.callCount(), 0);
+    assert.equal(responses.length, 0);
+    assert.equal(result.testCases.length, 54);
+    const hybrid = result.testCases.filter(tc => tc.source === 'HYBRID');
+    assert.equal(hybrid.length, 15);
+    assert.deepEqual([...new Set(hybrid.map(tc => tc.category))].sort(), ['BOUNDARY', 'NEGATIVE', 'POSITIVE']);
+    const direct = await executeTestSuite(spec, result.testCases, recipes);
+    assert.equal(direct.run.passed, 54);
+    for (let i = 0; i < 3; i++) {
+      const run = await executeTestSuiteWithPlaywright(spec, result.testCases, recipes, { persistCompiled: false });
+      assert.equal(run.run.passed, 54);
+      assert.deepEqual(run.results.map(r => [r.stableId, r.verdict]), direct.results.map(r => [r.stableId, r.verdict]));
+    }
+  } finally {
+    await target.close();
+  }
+});
+
 test('Stage 2 VALIDATE (Ajv + DAG Gate): catches hallucinated status, schema violation & unresolved {{var}} and auto-fixes', async () => {
   const store = new PlatformStore(':memory:');
   const platform = await startPlatformServer(store);
@@ -655,6 +695,14 @@ test('Full 4-Stage Pipeline (Generate -> Validate -> Playwright Execute -> Maint
     assert.equal(pwZipResp.status, 200);
     const zipBuf = Buffer.from(await pwZipResp.arrayBuffer());
     assert.equal(zipBuf.subarray(0, 2).toString('utf-8'), 'PK');
+    const zipPackage = JSON.parse(readWorkbookEntry(zipBuf, 'package.json'));
+    const zipLock = JSON.parse(readWorkbookEntry(zipBuf, 'package-lock.json'));
+    const rootLock = JSON.parse(fs.readFileSync(new URL('../../package-lock.json', import.meta.url), 'utf8'));
+    for (const name of ['@playwright/test', 'ajv', 'ajv-formats']) {
+      const key = `node_modules/${name}`;
+      assert.equal(zipPackage.devDependencies[name], rootLock.packages[key].version);
+      assert.equal(zipLock.packages[key].version, rootLock.packages[key].version);
+    }
 
     // 3. Stage 3: Execute real @playwright/test runner on V1
     const runV1Resp = await fetch(`${platform.baseUrl}/api/specs/${v1Data.spec.id}/runs`, {

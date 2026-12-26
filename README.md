@@ -17,6 +17,8 @@ npm run dev
 * **Web UI (React + Vite):** `http://localhost:5173`
 * **Backend Engine (Express + SQLite + Playwright):** `http://localhost:3001`
 
+To run locally with Docker, use `docker compose up --build`. Compose binds to localhost and stores SQLite in the `testbench-data` volume.
+
 ## Render Free Deployment
 
 The live service is [api-studio-live.onrender.com](https://api-studio-live.onrender.com). Render deploys the `main` branch with `render-live.yaml`; the service uses Render's Free web plan. Members enter the shared `APP_ACCESS_PASSWORD` to open the workspace. API specifications, test cases, and run history are shared between members.
@@ -24,6 +26,8 @@ The live service is [api-studio-live.onrender.com](https://api-studio-live.onren
 The deployment disables the SECURITY test category with `DISABLE_SECURITY_TESTS` and `VITE_DISABLE_SECURITY_TESTS`. In the Test Runs dashboard, **Xóa Lịch Sử Chạy / Clear Run History** deletes executions for the currently selected API for the whole group; it keeps the API specification, tests, saved baselines, and AI settings.
 
 Render Free sleeps after 15 minutes idle and uses an ephemeral filesystem. SQLite workspace data and AI settings saved to `/tmp/.env` can disappear when the service sleeps, restarts, or deploys. Re-import the OpenAPI spec and re-enter the AI key if those settings are lost. The group password is configured in Render and is not committed to Git.
+
+Hybrid generation validates AI responses before caching, sends up to four operations per request, and retains previous AI tests for failed operations. Playwright ZIP exports include a lockfile for `npm ci`. See the [Hybrid verification report](docs/evidence/hybrid-playwright.md) for the recorded local replay.
 
 ### Run Automated Tests, Standalone Playwright CLI & Production Builds
 ```bash
