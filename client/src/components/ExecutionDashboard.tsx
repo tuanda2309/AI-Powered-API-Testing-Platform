@@ -11,6 +11,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { api, type CleanSpec } from '../api';
+import { normalizeTargetBaseUrl } from '../../../shared/targetUrl';
 import { dict, type Lang } from '../i18n';
 import type {
   BaselineRecord,
@@ -33,6 +34,8 @@ interface Props {
   activeRun: TestRunRecord | null;
   activeResults: TestResultRecord[];
   running: boolean;
+  runError: string | null;
+  onDismissRunError: () => void;
   onExecuteSuite: (targetBaseUrl: string, operationIds?: string[]) => void;
   onSelectRun: (runId: string) => void;
   onClearRuns: () => Promise<number>;
@@ -46,6 +49,8 @@ export function ExecutionDashboard({
   activeRun,
   activeResults,
   running,
+  runError,
+  onDismissRunError,
   onExecuteSuite,
   onSelectRun,
   onClearRuns,
@@ -63,10 +68,12 @@ export function ExecutionDashboard({
   const [lockMsg, setLockMsg] = useState<string | null>(null);
   const [clearingRuns, setClearingRuns] = useState(false);
   const [runHistoryMsg, setRunHistoryMsg] = useState<string | null>(null);
+  const [targetError, setTargetError] = useState<string | null>(null);
 
   useEffect(() => {
     if (activeSpec) {
       setTargetUrl(activeSpec.baseUrl);
+      setTargetError(null);
     }
   }, [activeSpec?.id, activeSpec?.baseUrl]);
 
@@ -149,7 +156,13 @@ export function ExecutionDashboard({
               id="exec-target-url"
               type="url"
               value={targetUrl}
-              onChange={(e) => setTargetUrl(e.target.value)}
+              onChange={(e) => {
+                setTargetUrl(e.target.value);
+                setTargetError(null);
+                onDismissRunError();
+              }}
+              aria-invalid={Boolean(targetError)}
+              placeholder="https://example.com"
               className="px-3 py-1.5 text-xs font-mono border border-slate-300 rounded-md min-w-[250px]"
             />
 
@@ -171,10 +184,20 @@ export function ExecutionDashboard({
               type="button"
               disabled={running || !targetUrl.trim()}
               onClick={() => {
+                let normalized: string;
+                try {
+                  normalized = normalizeTargetBaseUrl(targetUrl);
+                } catch {
+                  setTargetError(lang === 'vi'
+                    ? 'Nhập địa chỉ API bắt đầu bằng https:// hoặc http://. Ví dụ https://api-studio-live.onrender.com. ST04-V1 là nhãn phiên bản.'
+                    : 'Enter an API base URL starting with https:// or http://. ST04-V1 is a version label.');
+                  return;
+                }
+                setTargetError(null);
                 if (targetChanged && !window.confirm(lang === 'vi'
                   ? `Đích chạy khác đặc tả (${activeSpec.baseUrl}). Kiểm tra máy chủ và tiền tố đường dẫn trước khi chạy trên ${targetUrl}.`
                   : `The target differs from the specification (${activeSpec.baseUrl}). Check the host and path prefix before running against ${targetUrl}.`)) return;
-                onExecuteSuite(targetUrl, opFilter === 'ALL' ? undefined : [opFilter]);
+                onExecuteSuite(normalized, opFilter === 'ALL' ? undefined : [opFilter]);
               }}
               className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold rounded-md flex items-center gap-1.5 cursor-pointer"
             >
@@ -227,6 +250,12 @@ export function ExecutionDashboard({
             )}
           </div>
         </div>
+
+        {(targetError || runError) && (
+          <div role="alert" className="text-xs bg-rose-50 border border-rose-200 text-rose-700 rounded px-3 py-2">
+            {targetError || runError}
+          </div>
+        )}
 
         {runHistoryMsg && (
           <div role="status" className="text-xs bg-slate-50 border border-slate-200 text-slate-700 rounded px-3 py-2">

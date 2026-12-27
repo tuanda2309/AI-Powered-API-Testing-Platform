@@ -55,6 +55,7 @@ export function App() {
 
   const [studioOpFilter, setStudioOpFilter] = useState<string | undefined>(undefined);
   const [running, setRunning] = useState(false);
+  const [runError, setRunError] = useState<string | null>(null);
 
   // Zero-Cost Hybrid AI Pool Settings Modal
   const [showSettings, setShowSettings] = useState(false);
@@ -240,6 +241,7 @@ export function App() {
       setActiveSpecId(overrideSpecId);
     }
     setRunning(true);
+    setRunError(null);
     setActiveTab('DASHBOARD');
     try {
       const res = await api.runTests(specId, {
@@ -251,6 +253,8 @@ export function App() {
       setRuns((prev) => [res.run, ...prev.filter((r) => r.id !== res.run.id)]);
       setActiveRun(res.run);
       setActiveResults(res.results);
+    } catch (err) {
+      setRunError(err instanceof Error ? err.message : String(err));
     } finally {
       setRunning(false);
     }
@@ -563,6 +567,8 @@ export function App() {
             activeRun={activeRun}
             activeResults={activeResults}
             running={running}
+            runError={runError}
+            onDismissRunError={() => setRunError(null)}
             onExecuteSuite={(url, opIds) => handleExecuteSuite(url, opIds)}
             onSelectRun={handleSelectRun}
             onClearRuns={handleClearRuns}

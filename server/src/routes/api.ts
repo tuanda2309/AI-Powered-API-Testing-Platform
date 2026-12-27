@@ -262,6 +262,7 @@ export function createApiRouter(store: PlatformStore): Router {
         baseUrlOverride,
         versionLabel: typeof versionLabel === 'string' ? versionLabel.trim() : undefined,
       });
+      spec.baseUrl = normalizeTargetBaseUrl(spec.baseUrl);
       store.saveSpec(spec);
 
       const recipes = synthesizePrerequisiteRecipes(spec);
@@ -275,7 +276,17 @@ export function createApiRouter(store: PlatformStore): Router {
   });
 
   router.patch('/specs/:specId', (req, res) => {
-    const updated = store.updateSpec(req.params.specId, req.body ?? {});
+    const patch = { ...(req.body ?? {}) };
+    if (patch.baseUrl !== undefined) {
+      try {
+        if (typeof patch.baseUrl !== 'string') throw new Error('Invalid base URL');
+        patch.baseUrl = normalizeTargetBaseUrl(patch.baseUrl);
+      } catch {
+        res.status(400).json({ error: 'Enter an HTTP(S) API base URL without credentials, query parameters or fragments.' });
+        return;
+      }
+    }
+    const updated = store.updateSpec(req.params.specId, patch);
     if (!updated) {
       res.status(404).json({ error: 'Spec not found' });
       return;

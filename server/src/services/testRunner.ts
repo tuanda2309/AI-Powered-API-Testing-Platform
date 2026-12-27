@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import { normalizeTargetBaseUrl } from '../../../shared/targetUrl.ts';
+export { normalizeTargetBaseUrl } from '../../../shared/targetUrl.ts';
 import { evaluateResponseRule } from '../../../playwright-suite/helpers/responseRules.ts';
 import { validatePayloadAgainstSchema } from './contractValidator.ts';
 import type {
@@ -600,14 +602,6 @@ export function computeCoverageMetrics(
       totalResults > 0 ? Math.round(((totalResults - setupErrCount) / totalResults) * 1000) / 10 : 0,
     passRatePct: totalResults > 0 ? Math.round((passCount / totalResults) * 1000) / 10 : 0,
   };
-}
-
-export function normalizeTargetBaseUrl(value: string): string {
-  const url = new URL(value.trim());
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
-    throw new Error('Use an HTTP(S) API base URL without credentials, query parameters or fragments.');
-  }
-  return url.href.replace(/\/+$/, '');
 }
 
 export async function executeTestSuite(
