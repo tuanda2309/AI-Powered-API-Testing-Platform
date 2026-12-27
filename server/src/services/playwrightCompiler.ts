@@ -334,6 +334,7 @@ npx playwright show-report
     { name: 'README.md', data: Buffer.from(readme, 'utf-8') },
     { name: '.github/workflows/playwright-api.yml', data: Buffer.from(ghWorkflow, 'utf-8') },
     { name: 'helpers/apiRuntime.ts', data: Buffer.from(runtimeHelperContent, 'utf-8') },
+    { name: 'helpers/responseRules.ts', data: fs.readFileSync(path.join(REPO_ROOT, 'playwright-suite/helpers/responseRules.ts')) },
     {
       name: 'specs/fixtures.recipes.ts',
       data: Buffer.from(buildRecipesFixtureCode(spec, recipes), 'utf-8'),

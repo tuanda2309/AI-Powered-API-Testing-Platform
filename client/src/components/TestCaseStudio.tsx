@@ -32,12 +32,19 @@ const CAT_BADGES: Record<TestCategory, string> = {
   SECURITY: 'bg-orange-100 text-orange-900 border-orange-300',
 };
 
-const TEST_CATEGORY_FILTERS: Array<'ALL' | TestCategory> =
-  import.meta.env.VITE_DISABLE_SECURITY_TESTS === 'true'
-    ? ['ALL', 'POSITIVE', 'NEGATIVE', 'BOUNDARY', 'STATEFUL']
-    : ['ALL', 'POSITIVE', 'NEGATIVE', 'BOUNDARY', 'STATEFUL', 'SECURITY'];
+const TEST_CATEGORY_FILTERS: Array<'ALL' | TestCategory> = import.meta.env.VITE_DISABLE_SECURITY_TESTS === 'true'
+  ? ['ALL', 'POSITIVE', 'NEGATIVE', 'BOUNDARY', 'STATEFUL']
+  : ['ALL', 'POSITIVE', 'NEGATIVE', 'BOUNDARY', 'STATEFUL', 'SECURITY'];
+
+const ruleExamples: Partial<Record<AssertionType, string>> = {
+  PATH_ID_EQUALS: '1 (last segment)',
+  QUERY_LTE: 'limit',
+  PRODUCT_EQUALS: '["$.price","$.units"]',
+  SUM_EQUALS: '["$.items","$.amount"]',
+};
 
 const ASSERTION_TYPES: AssertionType[] = [
+  'PATH_ID_EQUALS', 'QUERY_LTE', 'PRODUCT_EQUALS', 'SUM_EQUALS',
   'STATUS_CODE',
   'STATUS_IN',
   'JSON_SCHEMA',
@@ -728,9 +735,7 @@ export function TestCaseStudio({
                           <option value="NEGATIVE">NEGATIVE</option>
                           <option value="BOUNDARY">BOUNDARY</option>
                           <option value="STATEFUL">STATEFUL</option>
-                          {import.meta.env.VITE_DISABLE_SECURITY_TESTS !== 'true' && (
-                            <option value="SECURITY">SECURITY</option>
-                          )}
+                          {import.meta.env.VITE_DISABLE_SECURITY_TESTS !== 'true' && <option value="SECURITY">SECURITY</option>}
                         </select>
                       </div>
                     </div>
@@ -833,7 +838,7 @@ export function TestCaseStudio({
                           <select
                             aria-label="Assertion type"
                             value={a.type}
-                            onChange={(e) => updateAssertion(idx, { type: e.target.value as AssertionType })}
+                            onChange={(e) => updateAssertion(idx, { type: e.target.value as AssertionType, expected: undefined, description: e.target.value })}
                             className="md:col-span-4 px-2 py-1 text-xs font-mono border border-slate-300 rounded bg-white"
                           >
                             {ASSERTION_TYPES.map((t) => (
@@ -849,7 +854,7 @@ export function TestCaseStudio({
                           />
                           <input
                             type="text"
-                            placeholder="Expected value"
+                            placeholder={ruleExamples[a.type] ?? 'Expected value'}
                             value={
                               typeof a.expected === 'object'
                                 ? JSON.stringify(a.expected)

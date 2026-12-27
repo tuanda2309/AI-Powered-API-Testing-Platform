@@ -1267,13 +1267,13 @@ export function generateSchemaTestCases(
     });
 
     // Optional query parameter positive filter test (e.g., listProducts?sku=...)
-    for (const qp of op.queryParams) {
+    for (const qp of op.queryParams.filter(q => !q.required)) {
       const sampleVal =
         op.exampleParams?.[qp.name] !== undefined
           ? String(op.exampleParams[qp.name])
           : qp.enum?.[0] !== undefined
             ? String(qp.enum[0])
-            : 'SAMPLE';
+            : String(synthesizeValidFieldValue(qp));
       pushCase({
         operationId: op.operationId,
         recipeId: recipe?.id,

@@ -116,6 +116,10 @@ export type AssertionType =
   | 'JSON_PATH_TYPE'
   | 'JSON_PATH_GT'
   | 'JSON_PATH_GTE'
+  | 'PATH_ID_EQUALS'
+  | 'QUERY_LTE'
+  | 'PRODUCT_EQUALS'
+  | 'SUM_EQUALS'
   | 'RESPONSE_TIME_MS_LT'
   | 'JSON_SCHEMA';
 

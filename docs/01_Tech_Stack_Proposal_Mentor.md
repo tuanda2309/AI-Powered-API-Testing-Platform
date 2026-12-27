@@ -93,7 +93,9 @@ Một test vẫn có thể đạt dù sử dụng trường vừa thay đổi. V
 
 ## Kết quả đã kiểm chứng
 
-**Mini Shop API Lab** là hệ thống mẫu nhóm dùng để kiểm tra luồng đặt hàng. Ở lượt tham chiếu `run_f4e746d2-9`, cả 55 test sinh theo schema đều đạt. Bộ test đã gọi đủ 10/10 thao tác API trong đặc tả. Để đánh giá độ phủ nghiệp vụ, nhóm cần rà thêm các tình huống của từng thao tác.
+**QG2 trên Mini Shop V1** đạt 72/72 test trong từng lượt Playwright, phủ đủ 10/10 thao tác. Cả ba lượt đều có 0 lỗi thiết lập và 0 test thất bại. Mỗi lượt nhận 11 phản hồi HTTP 404 đúng kỳ vọng.
+
+Nhóm chạy cùng bộ test ba lần với dữ liệu mới cho từng lượt. Bộ test gồm 55 ca theo schema và 17 ca do Gemini 3.5 Flash-Lite sinh, gồm 7 ca hợp lệ, 7 ca âm và 3 ca biên. Hai thao tác `getOrder` và `cancelOrder` dùng test theo schema do bước sinh AI gặp lỗi. [Kết quả từng ca](evidence/minishop-v1.md) · [Nhật ký 216 kết quả](evidence/minishop-v1.jsonl)
 
 **Kiểm thử Hybrid** trên máy chủ Express mẫu gồm 39 test theo schema và 15 test do Gemini 3.5 Flash-Lite sinh. Cả ba lượt Playwright đều đạt 54/54. [Bằng chứng và cách chạy lại](evidence/hybrid-playwright.md)
 

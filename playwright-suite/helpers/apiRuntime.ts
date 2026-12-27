@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { evaluateResponseRule } from './responseRules.ts';
 import fs from 'node:fs';
 import { expect, test, type APIRequestContext, type TestInfo } from '@playwright/test';
 import AjvModule from 'ajv';
@@ -408,6 +409,15 @@ export function evaluateContractAssertion(
   const body = trace.response?.body;
 
   switch (assertion.type) {
+    case 'PATH_ID_EQUALS':
+    case 'QUERY_LTE':
+    case 'PRODUCT_EQUALS':
+    case 'SUM_EQUALS':
+      return {
+        assertionId: assertion.id,
+        description: assertion.description,
+        ...evaluateResponseRule(assertion, trace, extractByJsonPath),
+      };
     case 'STATUS_CODE': {
       const passed = status === assertion.expected;
       return {

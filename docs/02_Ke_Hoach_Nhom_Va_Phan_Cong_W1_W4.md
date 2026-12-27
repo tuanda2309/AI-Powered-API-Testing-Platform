@@ -71,7 +71,13 @@ W1-W4/
 
 ---
 
-## 4. Quy Tắc Môi Trường & Bảo Mật Khi Làm Việc Nhóm
+## 4. Kết quả QG2 trên Mini Shop V1
+
+Nhóm chạy cùng bộ Hybrid bằng Playwright ba lần trên máy chủ V1 của mentor. Mỗi lượt tạo dữ liệu mới, đạt **72/72 test**, phủ đủ 10/10 thao tác và có 11 phản hồi HTTP 404 đúng kỳ vọng. Cả ba lượt đều có 0 lỗi thiết lập và 0 test thất bại.
+
+Trong 72 test có 55 ca theo schema và 17 ca do Gemini 3.5 Flash-Lite sinh (7 hợp lệ, 7 âm, 3 biên). Hai thao tác `getOrder` và `cancelOrder` dùng test theo schema do lỗi sinh AI. [Bằng chứng QG2](evidence/minishop-v1.md) · [Nhật ký từng bước](evidence/minishop-v1.jsonl) · [Slide 23](API_TestBench_Bao_Cao.pptx)
+
+## 5. Quy Tắc Môi Trường & Bảo Mật Khi Làm Việc Nhóm
 
 1. **Môi trường** Yêu cầu **Node.js `>= 22.5`** (khuyến nghị `v24 LTS`). Không cần cài Docker, Database ngoài hay tải trình duyệt Chromium của Playwright (vì toàn bộ bài test chạy qua `APIRequestContext`).
 2. **Cấu hình AI** dùng khóa được cấp cho môi trường chạy. Khai báo trong `.env` để dùng khi khởi động. Cấu hình nhập trên giao diện chỉ có hiệu lực trong phiên máy chủ.

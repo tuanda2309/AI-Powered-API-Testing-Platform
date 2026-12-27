@@ -290,6 +290,22 @@ export function validateTestCaseContract(
     }
 
     // 2. Declared HTTP status contract check
+    if (updated.category === 'POSITIVE') {
+      for (const field of op.queryParams) {
+        const value = updated.request.query?.[field.name];
+        if (value === undefined && !field.required) continue;
+        if (value?.includes('{{')) continue;
+        const numeric = field.type === 'integer' || field.type === 'number';
+        if (!numeric && field.type !== 'boolean' && field.type !== 'string') continue;
+        const parsed = numeric && value?.trim() ? Number(value)
+          : field.type === 'boolean' && (value === 'true' || value === 'false') ? value === 'true' : value;
+        const { type, minimum, maximum, exclusiveMinimum, exclusiveMaximum, minLength, maxLength, enum: choices, constValue } = field;
+        const schema = { type, minimum, maximum, exclusiveMinimum, exclusiveMaximum, minLength, maxLength, enum: choices, const: constValue };
+        if (value === undefined || !validatePayloadAgainstSchema(schema, parsed).valid) {
+          issues.push({ code: 'INVALID_QUERY', severity: 'ERROR', message: `Invalid query parameter ${field.name}`, autoFixable: false });
+        }
+      }
+    }
     const expectedStatuses = getExpectedStatusesFromAssertions(updated.assertions);
     const declaredSet = new Set(op.responseStatuses.map((s) => Number(s)).filter((n) => !Number.isNaN(n)));
     const declared2xx = Array.from(declaredSet).filter((n) => n >= 200 && n < 300);
@@ -426,6 +442,35 @@ export function validateTestCaseContract(
       positiveStatus !== 204
     ) {
       const respSchema = op.responseSchemas[String(positiveStatus)];
+      const paths = spec.rawSpec?.paths as Record<string, Record<string, Record<string, unknown>>> | undefined;
+      const rules = paths?.[op.path]?.[op.method.toLowerCase()]?.['x-testbench-assertions'];
+      const addRule = (type: TestAssertion['type'], target: string, expected: unknown) => {
+        if (!updated.assertions.some(a => a.type === type && a.target === target)) {
+          updated.assertions.push({ id: `asrt_${type}_${target}`, type, target, expected, description: `${type} ${target}` });
+        }
+      };
+      if (Array.isArray(rules)) {
+        for (const rule of rules) {
+          if (['QUERY_LTE', 'PRODUCT_EQUALS', 'SUM_EQUALS', 'PATH_ID_EQUALS'].includes(rule?.type)) {
+            addRule(rule.type, rule.target, rule.expected);
+          } else {
+            issues.push({ code: 'INVALID_RESPONSE_RULE', severity: 'ERROR', message: 'Unknown response rule', autoFixable: false });
+          }
+        }
+      }
+      if (op.method === 'GET') {
+        const segments = op.path.split('/').filter(Boolean);
+        segments.forEach((segment, index) => {
+          const name = /^\{([\w-]+)\}$/.exec(segment)?.[1];
+          if (!name || !/(^id$|Id$|ID$|_id$|uuid$)/.test(name)) return;
+          const properties = respSchema?.properties as Record<string, { type?: string }> | undefined;
+          const field = properties?.[name];
+          if (!field?.type) return;
+          if (['integer', 'number', 'string'].includes(field?.type)) {
+            addRule('PATH_ID_EQUALS', `$.${name}`, segments.length - index);
+          }
+        });
+      }
       if (
         respSchema &&
         typeof respSchema === 'object' &&
@@ -448,6 +493,10 @@ export function validateTestCaseContract(
     }
   }
 
+  for (const assertion of updated.assertions) {
+    const message = ruleError(assertion);
+    if (message) issues.push({ code: 'INVALID_RESPONSE_RULE', severity: 'ERROR', message, autoFixable: false });
+  }
   const hasError = issues.some((i) => i.severity === 'ERROR');
   const report: ValidationReport = {
     valid: !hasError,
@@ -517,3 +566,4 @@ export function validateSuiteContracts(
     },
   };
 }
+import { ruleError } from '../../../playwright-suite/helpers/responseRules.ts';
