@@ -1,0 +1,40 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "ST04 Demo",
+    "version": "2.0.0"
+  },
+  "servers": [
+    { "url": "https://api-studio-live.onrender.com" }
+  ],
+  "paths": {
+    "/api/health": {
+      "get": {
+        "operationId": "getHealth",
+        "summary": "Read service status",
+        "parameters": [
+          {
+            "name": "detail",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string", "enum": ["basic"] }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "status": { "type": "string" } },
+                  "required": ["status"]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
