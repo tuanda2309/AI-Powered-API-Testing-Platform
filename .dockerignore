@@ -19,3 +19,4 @@
 !playwright-suite/playwright.config.ts
 !playwright-suite/helpers/
 !playwright-suite/helpers/apiRuntime.ts
+!playwright-suite/helpers/responseRules.ts
