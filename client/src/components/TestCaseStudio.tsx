@@ -235,6 +235,18 @@ export function TestCaseStudio({
     }
   };
 
+  const handleDownloadPlaywrightCode = () => {
+    if (!playwrightCode || playwrightCode.startsWith('// Failed to compile')) return;
+    const blob = new Blob([playwrightCode], { type: 'text/typescript;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = (playwrightFileName || `${selectedTest?.operationId || 'api'}.api.spec.ts`)
+      .replace(/[^a-zA-Z0-9._-]+/g, '_');
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
   const handleCreateManual = async () => {
     setError(null);
     const op =
@@ -346,6 +358,15 @@ export function TestCaseStudio({
       tc.operationId.toLowerCase().includes(q)
     );
   });
+  const operationOrder = new Map(activeSpec.operations.map((operation, index) => [operation.operationId, index]));
+  const displayTests = [...filteredTests].sort((a, b) =>
+    (operationOrder.get(a.operationId) ?? Number.MAX_SAFE_INTEGER) -
+    (operationOrder.get(b.operationId) ?? Number.MAX_SAFE_INTEGER),
+  );
+  const visibleCountsByOperation = new Map<string, number>();
+  for (const test of displayTests) {
+    visibleCountsByOperation.set(test.operationId, (visibleCountsByOperation.get(test.operationId) ?? 0) + 1);
+  }
 
   const updateAssertion = (idx: number, patch: Partial<TestAssertion>) => {
     setAssertions((prev) => prev.map((a, i) => (i === idx ? { ...a, ...patch } : a)));
@@ -475,6 +496,13 @@ export function TestCaseStudio({
         )}
       </section>
 
+      <section className="rounded-md border border-blue-100 bg-blue-50/70 px-3 py-2.5 text-xs text-slate-700">
+        <span className="font-semibold text-blue-900">{lang === 'vi' ? 'Quy tắc thiết kế test:' : 'Test design rules:'}</span>{' '}
+        {lang === 'vi'
+          ? 'Phân vùng tương đương, giá trị biên, trường bắt buộc và enum; kiểm tra chuyển trạng thái khi Swagger mô tả. Bộ test theo quy tắc luôn chạy qua kiểm định hợp đồng. AI chỉ bổ sung tình huống và bị loại nếu sai hợp đồng.'
+          : 'Equivalence partitions, boundary values, required fields and enums; state transitions when Swagger describes them. Rule-generated cases pass the contract gate. AI only adds scenarios and invalid cases are rejected.'}
+      </section>
+
       {testCases.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-lg p-12 text-center">
           <Sparkles className="w-9 h-9 text-slate-400 mx-auto mb-2" />
@@ -530,54 +558,64 @@ export function TestCaseStudio({
             </div>
 
             <ul role="list" className="divide-y divide-slate-100 max-h-[680px] overflow-y-auto">
-              {filteredTests.map((tc) => {
+              {displayTests.map((tc, index) => {
                 const isSelected = tc.id === selectedId;
+                const operation = activeSpec.operations.find((item) => item.operationId === tc.operationId);
+                const startsApiGroup = opScope === 'ALL' &&
+                  (index === 0 || displayTests[index - 1]?.operationId !== tc.operationId);
                 return (
-                  <li
-                    key={tc.id}
-                    className={`px-3 py-2.5 flex items-start gap-2.5 ${
-                      isSelected ? 'bg-blue-50/80 border-l-4 border-blue-600' : 'hover:bg-slate-50'
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      aria-label={`Enable ${tc.stableId}`}
-                      checked={tc.enabled}
-                      onChange={() => handleToggleEnabled(tc)}
-                      className="mt-1 cursor-pointer"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setSelectedId(tc.id)}
-                      className="flex-1 text-left min-w-0 cursor-pointer"
+                  <React.Fragment key={tc.id}>
+                    {startsApiGroup && (
+                      <li className="sticky top-0 z-[1] border-y border-slate-200 bg-slate-100 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
+                        {operation ? `${operation.method} ${operation.path} · ${operation.operationId}` : tc.operationId}
+                        <span className="ml-1 normal-case tracking-normal">· {visibleCountsByOperation.get(tc.operationId)} {lang === 'vi' ? 'test' : 'tests'}</span>
+                      </li>
+                    )}
+                    <li
+                      className={`px-3 py-2.5 flex items-start gap-2.5 ${
+                        isSelected ? 'bg-blue-50/80 border-l-4 border-blue-600' : 'hover:bg-slate-50'
+                      }`}
                     >
-                      <div className="flex items-center justify-between gap-1.5">
-                        <code className="text-[11px] font-bold text-blue-800">{tc.stableId}</code>
-                        <div className="flex items-center gap-1">
-                          <span
-                            className={`px-1.5 py-0.5 text-[9px] font-bold rounded border ${
-                              LIFECYCLE_BADGES[tc.lifecycleStatus || 'VALIDATED'] || LIFECYCLE_BADGES.VALIDATED
-                            }`}
-                          >
-                            {tc.validation && !tc.validation.valid
-                              ? 'INVALID'
-                              : tc.lifecycleStatus || 'VALIDATED'}
-                          </span>
-                          <span
-                            className={`px-1.5 py-0.5 text-[10px] font-bold rounded border ${CAT_BADGES[tc.category]}`}
-                          >
-                            {tc.category}
-                          </span>
+                      <input
+                        type="checkbox"
+                        aria-label={`Enable ${tc.stableId}`}
+                        checked={tc.enabled}
+                        onChange={() => handleToggleEnabled(tc)}
+                        className="mt-1 cursor-pointer"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setSelectedId(tc.id)}
+                        className="flex-1 text-left min-w-0 cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <code className="text-[11px] font-bold text-blue-800">{tc.stableId}</code>
+                          <div className="flex items-center gap-1">
+                            <span
+                              className={`px-1.5 py-0.5 text-[9px] font-bold rounded border ${
+                                LIFECYCLE_BADGES[tc.lifecycleStatus || 'VALIDATED'] || LIFECYCLE_BADGES.VALIDATED
+                              }`}
+                            >
+                              {tc.validation && !tc.validation.valid
+                                ? 'INVALID'
+                                : tc.lifecycleStatus || 'VALIDATED'}
+                            </span>
+                            <span
+                              className={`px-1.5 py-0.5 text-[10px] font-bold rounded border ${CAT_BADGES[tc.category]}`}
+                            >
+                              {tc.category}
+                            </span>
+                          </div>
                         </div>
-                      </div>
-                      <div className="text-xs font-medium text-slate-900 mt-0.5 truncate">
-                        {tc.title}
-                      </div>
-                      <div className="text-[11px] font-mono text-slate-500 mt-0.5">
-                        {tc.request.method} {tc.request.path}
-                      </div>
-                    </button>
-                  </li>
+                        <div className="text-xs font-medium text-slate-900 mt-0.5 truncate">
+                          {tc.title}
+                        </div>
+                        <div className="text-[11px] font-mono text-slate-500 mt-0.5">
+                          {tc.request.method} {tc.request.path}
+                        </div>
+                      </button>
+                    </li>
+                  </React.Fragment>
                 );
               })}
             </ul>
@@ -675,20 +713,36 @@ export function TestCaseStudio({
 
                 {editorMode === 'PLAYWRIGHT' ? (
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <code className="text-slate-600 font-mono">{playwrightFileName || `${selectedTest.operationId}.api.spec.ts`}</code>
-                      <button
-                        type="button"
-                        onClick={handleCopyPlaywrightCode}
-                        className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium rounded flex items-center gap-1 cursor-pointer"
-                      >
-                        <Copy className="w-3.5 h-3.5" />
-                        {copiedCode ? t.copiedCodeBtn : t.copyCodeBtn}
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={handleDownloadPlaywrightCode}
+                          disabled={!playwrightCode || playwrightCode.startsWith('// Failed to compile')}
+                          className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-medium rounded flex items-center gap-1 cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          Download .spec.ts
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleCopyPlaywrightCode}
+                          className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium rounded flex items-center gap-1 cursor-pointer"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                          {copiedCode ? t.copiedCodeBtn : t.copyCodeBtn}
+                        </button>
+                      </div>
                     </div>
                     <pre className="w-full p-3.5 text-[11px] font-mono bg-slate-950 text-emerald-200 rounded-md overflow-x-auto max-h-[540px] leading-relaxed">
                       {playwrightCode}
                     </pre>
+                    <p className="text-[11px] text-slate-500">
+                      {lang === 'vi'
+                        ? 'File .spec.ts dùng helper của project; tải Playwright ZIP nếu muốn có đủ cấu hình và chạy ngay ở local.'
+                        : 'The .spec.ts file uses project helpers; download the Playwright ZIP for the full runnable local project.'}
+                    </p>
                   </div>
                 ) : editorMode === 'JSON' ? (
                   <div className="space-y-3">

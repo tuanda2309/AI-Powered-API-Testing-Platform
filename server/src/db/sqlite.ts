@@ -11,6 +11,7 @@ import type {
   RegressionComparison,
   PrerequisiteRecipe,
   SpecRecord,
+  SrsRequirement,
   TestCase,
   TestLifecycleStatus,
   TestResultRecord,
@@ -123,6 +124,20 @@ export class PlatformStore {
         operations_json TEXT NOT NULL,
         raw_spec_json TEXT NOT NULL,
         imported_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS srs_requirements (
+        id TEXT PRIMARY KEY,
+        spec_id TEXT NOT NULL,
+        requirement_key TEXT NOT NULL,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL,
+        source_text TEXT NOT NULL,
+        mapped_operation_ids_json TEXT NOT NULL DEFAULT '[]',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE(spec_id, requirement_key),
+        FOREIGN KEY (spec_id) REFERENCES specs(id) ON DELETE CASCADE
       );
 
       CREATE TABLE IF NOT EXISTS prerequisite_recipes (
@@ -442,6 +457,74 @@ export class PlatformStore {
       .prepare('SELECT * FROM specs WHERE id = ?')
       .get(specId) as Record<string, unknown> | undefined;
     return row ? this.mapSpecRow(row) : undefined;
+  }
+
+  listSrsRequirements(specId: string): SrsRequirement[] {
+    const rows = this.db.prepare(`
+      SELECT * FROM srs_requirements WHERE spec_id = ? ORDER BY requirement_key COLLATE NOCASE, created_at
+    `).all(specId) as Record<string, unknown>[];
+    return rows.map((row) => this.mapSrsRequirementRow(row));
+  }
+
+  importSrsRequirements(
+    specId: string,
+    requirements: Array<Pick<SrsRequirement, 'requirementKey' | 'title' | 'description' | 'sourceText'>>,
+  ): SrsRequirement[] {
+    const now = new Date().toISOString();
+    const stmt = this.db.prepare(`
+      INSERT INTO srs_requirements (
+        id, spec_id, requirement_key, title, description, source_text,
+        mapped_operation_ids_json, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, '[]', ?, ?)
+      ON CONFLICT(spec_id, requirement_key) DO UPDATE SET
+        title = excluded.title,
+        description = excluded.description,
+        source_text = excluded.source_text,
+        updated_at = excluded.updated_at
+    `);
+    this.transaction(() => {
+      for (const requirement of requirements) {
+        stmt.run(
+          `req_${crypto.randomUUID().slice(0, 12)}`,
+          specId,
+          requirement.requirementKey,
+          requirement.title,
+          requirement.description,
+          requirement.sourceText,
+          now,
+          now,
+        );
+      }
+    });
+    return this.listSrsRequirements(specId);
+  }
+
+  updateSrsRequirementMapping(id: string, operationIds: string[]): SrsRequirement | undefined {
+    this.db.prepare(`
+      UPDATE srs_requirements SET mapped_operation_ids_json = ?, updated_at = ? WHERE id = ?
+    `).run(JSON.stringify(Array.from(new Set(operationIds))), new Date().toISOString(), id);
+    const row = this.db.prepare('SELECT * FROM srs_requirements WHERE id = ?').get(id) as
+      | Record<string, unknown>
+      | undefined;
+    return row ? this.mapSrsRequirementRow(row) : undefined;
+  }
+
+  deleteSrsRequirement(id: string): boolean {
+    return this.db.prepare('DELETE FROM srs_requirements WHERE id = ?').run(id).changes > 0;
+  }
+
+  private mapSrsRequirementRow(row: Record<string, unknown>): SrsRequirement {
+    return {
+      id: String(row.id),
+      specId: String(row.spec_id),
+      requirementKey: String(row.requirement_key),
+      title: String(row.title),
+      description: String(row.description),
+      sourceText: String(row.source_text),
+      mappedOperationIds: JSON.parse(String(row.mapped_operation_ids_json || '[]')),
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at),
+    };
   }
 
   updateSpec(specId: string, patch: { baseUrl?: string; versionLabel?: string }): SpecRecord | undefined {

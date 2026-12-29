@@ -521,6 +521,7 @@ export function App() {
             lang={lang}
             activeSpec={activeSpec}
             recipes={recipes}
+            testCases={testCases}
             urlInput={importUrlInput}
             onUrlInputChange={setImportUrlInput}
             onSpecImported={(spec, newRecipes) => {

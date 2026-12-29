@@ -74,6 +74,19 @@ export interface SpecRecord {
   importedAt: string;
 }
 
+/** A functional requirement traced to one or more OpenAPI operations. */
+export interface SrsRequirement {
+  id: string;
+  specId: string;
+  requirementKey: string;
+  title: string;
+  description: string;
+  sourceText: string;
+  mappedOperationIds: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface VariableExtraction {
   variableName: string;
   jsonPath: string;

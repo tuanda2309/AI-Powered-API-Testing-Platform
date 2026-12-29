@@ -24,6 +24,7 @@ const copy = {
     outcome: 'Outcome comparison', originalRun: 'Original suite · Playwright', adaptedRun: 'Adapted suite · Playwright',
     baselineRun: 'Baseline · Playwright', compareFilter: 'Filter results', every: 'All results',
     fp: 'False positives', fn: 'False negatives', unknown: 'Unverified', result: 'Assessment',
+    tp: 'True positives', tn: 'True negatives', metricsDefinition: 'TP means predicted affected and confirmed affected; TN means predicted unaffected and confirmed unaffected.',
     evidence: 'Evidence', forecast: 'Forecast', observed: 'Observed', original: 'Probe', adapted: 'Adapted',
     impacted: 'Affected', unaffected: 'No observed impact', percentNote: 'Scores cover verified baseline tests. Unverified rows are excluded.',
   },
@@ -47,6 +48,7 @@ const copy = {
     outcome: 'Đối chiếu kết quả', originalRun: 'Bộ test gốc · Playwright', adaptedRun: 'Bộ test cập nhật · Playwright',
     baselineRun: 'Mốc kết quả · Playwright', compareFilter: 'Lọc kết quả', every: 'Tất cả kết quả',
     fp: 'Dự báo thừa', fn: 'Dự báo bỏ sót', unknown: 'Chưa xác minh', result: 'Nhận định',
+    tp: 'Dự báo đúng bị ảnh hưởng', tn: 'Dự báo đúng không ảnh hưởng', metricsDefinition: 'TP là dự báo có ảnh hưởng và probe xác nhận có ảnh hưởng; TN là dự báo không ảnh hưởng và probe xác nhận không ảnh hưởng.',
     evidence: 'Bằng chứng', forecast: 'Dự báo', observed: 'Quan sát', original: 'Test gốc', adapted: 'Đã cập nhật',
     impacted: 'Có ảnh hưởng', unaffected: 'Chưa thấy ảnh hưởng', percentNote: 'Chỉ tính điểm trên các test tham chiếu đã xác minh.',
   },
@@ -371,13 +373,20 @@ export function ChangeRegression({ lang, specs, baselines, onTestChanges }: Prop
           <div className="flex gap-3 text-xs">{['html', 'json', 'md'].map((format) =>
             <a key={format} className={link} href={endpoint + '/report?format=' + format}>{format.toUpperCase()}</a>)}</div>
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {[
             ['Precision', pct(score.precision)], ['Recall', pct(score.recall)], ['F1', pct(score.f1)],
-            [t.fp, score.falsePositives], [t.fn, score.falseNegatives], [t.unknown, score.unverified],
+            [t.tp, score.truePositives], [t.fp, score.falsePositives], [t.fn, score.falseNegatives],
+            [t.tn, score.trueNegatives], [t.unknown, score.unverified],
           ].map(([label, value]) => <div key={label} className="rounded-md border border-slate-200 bg-slate-50 p-3">
             <div className="text-xs text-slate-600">{label}</div><div className="text-xl font-semibold tabular-nums">{value}</div>
           </div>)}
+        </div>
+        <div className="rounded-md border border-blue-100 bg-blue-50/60 p-3 text-xs text-slate-700 space-y-1">
+          <p>{t.metricsDefinition}</p>
+          <p>Precision = TP / (TP + FP) = {score.truePositives} / ({score.truePositives} + {score.falsePositives}) = {pct(score.precision)}</p>
+          <p>Recall = TP / (TP + FN) = {score.truePositives} / ({score.truePositives} + {score.falseNegatives}) = {pct(score.recall)}</p>
+          <p>F1 = 2 × TP / (2 × TP + FP + FN) = {pct(score.f1)}</p>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
           <p>{t.percentNote}</p>

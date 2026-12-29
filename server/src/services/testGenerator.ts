@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { GoogleGenAI } from '@google/genai';
+import { loadQaSkill } from './qaSkills.ts';
 import { validateSuiteContracts } from './contractValidator.ts';
 import type {
   AiProvider,
@@ -1302,8 +1303,146 @@ export function generateSchemaTestCases(
       });
     }
 
+    // ISTQB equivalence partitions for query inputs: one missing-required case,
+    // allowed enum values, and one disallowed value when the schema defines an enum.
+    const pushQueryCase = (
+      title: string,
+      query: Record<string, string>,
+      valid: boolean,
+      description: string,
+    ) => pushCase({
+      operationId: op.operationId,
+      recipeId: recipe?.id,
+      useRecipeSetup: true,
+      title: `${op.summary} — ${title}`,
+      description,
+      category: valid ? 'POSITIVE' : 'NEGATIVE',
+      setupSteps: baseSetup,
+      request: { method: op.method, path: templatedPath, query, body: rawValidBody },
+      assertions: valid
+        ? [{
+            id: `asrt_${crypto.randomUUID().slice(0, 6)}`,
+            type: 'STATUS_CODE',
+            expected: successCode,
+            description: `HTTP status equals ${successCode}`,
+          }]
+        : makeValidationErrorAssertion(),
+      teardownSteps: valid ? baseTeardown : [],
+      source: 'SCHEMA',
+    });
+
+    for (const qp of op.queryParams) {
+      if (qp.required) {
+        const withoutRequired = { ...requiredQuery };
+        delete withoutRequired[qp.name];
+        pushQueryCase(
+          `Missing Required Query "${qp.name}"`,
+          withoutRequired,
+          false,
+          `Equivalence partition: required query parameter "${qp.name}" is absent.`,
+        );
+      }
+
+      if (qp.enum?.length) {
+        for (const allowedValue of qp.enum.slice(0, 5)) {
+          const defaultValue = qp.required
+            ? requiredQuery[qp.name]
+            : String(op.exampleParams?.[qp.name] ?? qp.enum[0]);
+          if (String(allowedValue) === defaultValue) continue;
+          pushQueryCase(
+            `Allowed Query "${qp.name}" = ${String(allowedValue)}`,
+            { ...requiredQuery, [qp.name]: String(allowedValue) },
+            true,
+            `Decision-table row: documented enum value ${String(allowedValue)} is accepted.`,
+          );
+        }
+        pushQueryCase(
+          `Reject Unknown Query "${qp.name}"`,
+          { ...requiredQuery, [qp.name]: '__invalid_enum_value__' },
+          false,
+          `Equivalence partition: value outside the documented enum for "${qp.name}" is rejected.`,
+        );
+      }
+
+      if (qp.type === 'integer' || qp.type === 'number') {
+        if (qp.minimum !== undefined) {
+          pushQueryCase(`Query Boundary ${qp.name}=${qp.minimum}`, { ...requiredQuery, [qp.name]: String(qp.minimum) }, true,
+            `Boundary-value case at documented minimum ${qp.minimum}.`);
+          pushQueryCase(`Query Below Minimum ${qp.name}=${qp.minimum - 1}`, { ...requiredQuery, [qp.name]: String(qp.minimum - 1) }, false,
+            `Boundary-value case immediately below documented minimum ${qp.minimum}.`);
+        }
+        if (qp.maximum !== undefined) {
+          pushQueryCase(`Query Boundary ${qp.name}=${qp.maximum}`, { ...requiredQuery, [qp.name]: String(qp.maximum) }, true,
+            `Boundary-value case at documented maximum ${qp.maximum}.`);
+          pushQueryCase(`Query Above Maximum ${qp.name}=${qp.maximum + 1}`, { ...requiredQuery, [qp.name]: String(qp.maximum + 1) }, false,
+            `Boundary-value case immediately above documented maximum ${qp.maximum}.`);
+        }
+      }
+    }
+
     // 2. BOUNDARY tests from numeric & string constraints
     for (const bf of op.bodyFields) {
+      if (baseBody && bf.enum?.length) {
+        for (const allowedValue of bf.enum.slice(0, 5)) {
+          if (JSON.stringify(allowedValue) === JSON.stringify(baseBody[bf.name])) continue;
+          pushCase({
+            operationId: op.operationId,
+            recipeId: recipe?.id,
+            useRecipeSetup: true,
+            title: `${op.summary} — Allowed Value ${bf.name}=${String(allowedValue)}`,
+            description: `Decision-table row: documented enum value ${String(allowedValue)} is accepted.`,
+            category: 'POSITIVE',
+            setupSteps: baseSetup,
+            request: { method: op.method, path: templatedPath, body: { ...baseBody, [bf.name]: allowedValue } },
+            assertions: [{
+              id: `asrt_${crypto.randomUUID().slice(0, 6)}`,
+              type: 'STATUS_CODE',
+              expected: successCode,
+              description: `HTTP status equals ${successCode}`,
+            }],
+            teardownSteps: baseTeardown,
+            source: 'SCHEMA',
+          });
+        }
+        const invalidEnumValue = typeof bf.enum[0] === 'number' ? -987654321 : '__invalid_enum_value__';
+        pushCase({
+          operationId: op.operationId,
+          recipeId: recipe?.id,
+          useRecipeSetup: true,
+          title: `${op.summary} — Reject Unknown Value for ${bf.name}`,
+          description: `Equivalence partition: value outside the documented enum for "${bf.name}" is rejected.`,
+          category: 'NEGATIVE',
+          setupSteps: baseSetup,
+          request: { method: op.method, path: templatedPath, body: { ...baseBody, [bf.name]: invalidEnumValue } },
+          assertions: makeValidationErrorAssertion(),
+          teardownSteps: [],
+          source: 'SCHEMA',
+        });
+      }
+
+      if (baseBody && bf.type && !['object', 'array'].includes(bf.type)) {
+        const invalidValue: unknown = bf.type === 'string' ? 12345
+          : bf.type === 'boolean' ? 'not-a-boolean'
+            : bf.type === 'integer' || bf.type === 'number' ? 'not-a-number'
+              : bf.type === 'null' ? 'not-null'
+                : undefined;
+        if (invalidValue !== undefined) {
+          pushCase({
+            operationId: op.operationId,
+            recipeId: recipe?.id,
+            useRecipeSetup: true,
+            title: `${op.summary} — Wrong Type for ${bf.name}`,
+            description: `Equivalence partition: request field "${bf.name}" has a value of the wrong primitive type.`,
+            category: 'NEGATIVE',
+            setupSteps: baseSetup,
+            request: { method: op.method, path: templatedPath, body: { ...baseBody, [bf.name]: invalidValue } },
+            assertions: makeValidationErrorAssertion(),
+            teardownSteps: [],
+            source: 'SCHEMA',
+          });
+        }
+      }
+
       if ((bf.type === 'integer' || bf.type === 'number') && baseBody) {
         if (bf.minimum !== undefined) {
           pushCase({
@@ -1897,8 +2036,12 @@ export async function generateHybridTestSuite(
     const sources: string[] = [];
     const failedOperationIds: string[] = [];
     for (const batch of batches) {
-      const prompt = `You are a Senior API Contract Test Architect.
-Generate concise, high-value semantic API test cases across POSITIVE, NEGATIVE, and BOUNDARY categories for the following OpenAPI operations (up to 3 cases per operation, covering each of the three categories where supported).
+      const prompt = `${loadQaSkill('qa-test-case-generator')}
+
+Second pass role: QA Senior Reviewer.
+${loadQaSkill('qa-senior-reviewer')}
+
+Apply both roles in order: generate candidate scenarios, then keep only candidates that pass the reviewer checklist. The deterministic OpenAPI rule suite is generated separately and remains authoritative. Return up to 5 useful AI scenarios per operation; do not duplicate schema-rule cases.
 Rules:
 1. If you supply "pathOverride", it MUST include the FULL endpoint path starting with "/" (matching op.path structure, e.g. "/api/v1/products?sku=MUG-01" or "/api/v1/orders/{{$randomUuid}}"). NEVER return bare IDs like "1" and NEVER include "{{baseUrl}}" or "https://...".
 2. Use only the setupVariables listed for the current operation, with double braces, or built-in variables {{$uniqueEmail}}, {{$randomUuid}}, {{$runId}}.

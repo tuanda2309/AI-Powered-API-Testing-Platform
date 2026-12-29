@@ -24,6 +24,7 @@ import {
   exportPlaywrightSuiteZip,
 } from '../services/playwrightCompiler.ts';
 import { executeTestSuiteWithPlaywright } from '../services/playwrightRunner.ts';
+import { parseSrsRequirements } from '../services/srsRequirements.ts';
 import {
   analyzeMaintenanceImpact,
   healSuiteToTargetSpec,
@@ -306,6 +307,66 @@ export function createApiRouter(store: PlatformStore): Router {
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
     }
+  });
+
+  // SRS-to-OpenAPI traceability. Requirement IDs and API links are saved with the imported spec.
+  router.get('/specs/:specId/requirements', (req, res) => {
+    if (!store.getSpec(req.params.specId)) {
+      res.status(404).json({ error: 'Spec not found' });
+      return;
+    }
+    res.json({ requirements: store.listSrsRequirements(req.params.specId) });
+  });
+
+  router.post('/specs/:specId/requirements/import', (req, res) => {
+    const spec = store.getSpec(req.params.specId);
+    if (!spec) {
+      res.status(404).json({ error: 'Spec not found' });
+      return;
+    }
+    try {
+      const content = typeof req.body?.content === 'string' ? req.body.content : '';
+      const parsed = parseSrsRequirements(content);
+      const requirements = store.importSrsRequirements(spec.id, parsed);
+      res.json({ requirements, importedCount: parsed.length });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  router.put('/specs/:specId/requirements/:requirementId/mapping', (req, res) => {
+    const spec = store.getSpec(req.params.specId);
+    if (!spec) {
+      res.status(404).json({ error: 'Spec not found' });
+      return;
+    }
+    const requirement = store.listSrsRequirements(spec.id).find((item) => item.id === req.params.requirementId);
+    if (!requirement) {
+      res.status(404).json({ error: 'Requirement not found' });
+      return;
+    }
+    const operationIds = req.body?.operationIds;
+    if (!Array.isArray(operationIds) || operationIds.some((id) => typeof id !== 'string')) {
+      res.status(400).json({ error: 'operationIds must be an array of operation IDs.' });
+      return;
+    }
+    const allowed = new Set(spec.operations.map((operation) => operation.operationId));
+    if (operationIds.some((id: string) => !allowed.has(id))) {
+      res.status(400).json({ error: 'A mapping references an operation that is not in this Swagger spec.' });
+      return;
+    }
+    const updated = store.updateSrsRequirementMapping(requirement.id, operationIds);
+    res.json({ requirement: updated });
+  });
+
+  router.delete('/specs/:specId/requirements/:requirementId', (req, res) => {
+    const requirement = store.listSrsRequirements(req.params.specId).find((item) => item.id === req.params.requirementId);
+    if (!requirement) {
+      res.status(404).json({ error: 'Requirement not found' });
+      return;
+    }
+    store.deleteSrsRequirement(requirement.id);
+    res.json({ deleted: true });
   });
 
   // Prerequisite Recipes & Live Chain Verification Probe

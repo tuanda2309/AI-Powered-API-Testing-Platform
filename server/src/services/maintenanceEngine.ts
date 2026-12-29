@@ -298,6 +298,10 @@ function touchesChange(
   }
 }
 
+/**
+ * Rule-based QA Expert analysis (see server/skills/qa-impact-analyst/SKILL.md).
+ * Kept deterministic so direct, setup/teardown, unaffected and removed-operation findings can be explained.
+ */
 export function analyzeMaintenanceImpact(
   baseSpec: SpecRecord,
   targetSpec: SpecRecord,

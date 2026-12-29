@@ -8,6 +8,7 @@ import type {
   PrerequisiteRecipe,
   RegressionComparison,
   SpecRecord,
+  SrsRequirement,
   StepExecutionTrace,
   TestCase,
   TestResultRecord,
@@ -73,6 +74,24 @@ export const api = {
     }),
 
   listSpecs: () => requestJson<{ specs: CleanSpec[] }>('/api/specs'),
+
+  listSrsRequirements: (specId: string) =>
+    requestJson<{ requirements: SrsRequirement[] }>(`/api/specs/${specId}/requirements`),
+
+  importSrsRequirements: (specId: string, content: string) =>
+    requestJson<{ requirements: SrsRequirement[]; importedCount: number }>(
+      `/api/specs/${specId}/requirements/import`,
+      { method: 'POST', body: JSON.stringify({ content }) },
+    ),
+
+  updateRequirementMapping: (specId: string, requirementId: string, operationIds: string[]) =>
+    requestJson<{ requirement: SrsRequirement }>(
+      `/api/specs/${specId}/requirements/${requirementId}/mapping`,
+      { method: 'PUT', body: JSON.stringify({ operationIds }) },
+    ),
+
+  deleteSrsRequirement: (specId: string, requirementId: string) =>
+    requestJson<{ deleted: boolean }>(`/api/specs/${specId}/requirements/${requirementId}`, { method: 'DELETE' }),
 
   importSpec: (payload: {
     url?: string;

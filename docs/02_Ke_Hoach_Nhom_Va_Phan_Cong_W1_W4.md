@@ -1,7 +1,7 @@
 # TÀI LIỆU HỌP NHÓM: KẾ HOẠCH TRIỂN KHAI & PHÂN CÔNG NHIỆM VỤ (`4-STAGE PLAYWRIGHT PLATFORM`)
 
 **Dự án:** AI-Powered API Testing Platform (`Generate → Validate → Execute → Maintain`)  
-**Công nghệ lõi** React 19 + Express + TypeScript + **`@playwright/test` (`APIRequestContext`)** + **`Ajv`** + SQLite (9 bảng) + **Hybrid AI**
+**Công nghệ lõi** React 19 + Express + TypeScript + **`@playwright/test` (`APIRequestContext`)** + **`Ajv`** + SQLite (10 bảng hiện tại) + **Hybrid AI**
 **Ngày cập nhật:** 18/12/2026
 
 > Hồ sơ phân công W1–W4. Quy trình đang dùng xem trong [README](../README.md) và [Tổng quan kiến trúc](03_Project_Architecture_Overview.html).
@@ -34,7 +34,7 @@ W1-W4/
 │   ├── src/
 │   │   ├── app.ts / index.ts               # Express Server (Port 3001)
 │   │   ├── routes/api.ts                   # REST API đầy đủ cho Generate, Validate, Playwright Execute & Maintain
-│   │   ├── db/sqlite.ts                    # SQLite 9 bảng, gồm impact_forecasts và regression_comparisons
+│   │   ├── db/sqlite.ts                    # SQLite 10 bảng, gồm SRS traceability và regression evidence
 │   │   └── services/
 │   │       ├── openapiParser.ts            # [ST-01] Parser Swagger 2.0 / OpenAPI 3.0-3.1 & đồ thị nối ID
 │   │       ├── testGenerator.ts            # [ST-02] AI Pool (Failover/Multi-Key/Cache) & Recipe Synthesizer
@@ -65,8 +65,8 @@ W1-W4/
 | **ST-01** | **Spec Importer & Candidate Graph Extractor** | **Nguyễn Tấn Phát** | `openapiParser.ts` | Nhập mọi Swagger 2.0 / OpenAPI 3.x (URL/YAML/JSON), tự động trích Auth, ID Graph & tín hiệu `409`. | Ảnh chụp Tab 1 nạp thành công MiniShop V1 (10 API) + pass unit tests. |
 | **ST-02** | **AI Pool, Recipes & Stage 2 Ajv Validator** | **Thôi Đại Phát** | `testGenerator.ts`, `contractValidator.ts` | Sinh test theo nhóm, kiểm tra JSON trước khi lưu cache và dùng biến từ công thức chuẩn bị; xây cổng **Stage 2 Validate (`Ajv` + DAG Checker)** tự gắn `JSON_SCHEMA` & tự sửa lỗi hợp đồng. | Ảnh chụp Tab 2 hiển thị bộ test gắn nhãn xanh `VALIDATED` / `APPROVED` cùng log Cache 0-token. |
 | **ST-03** | **Stage 3 Playwright Compiler, Runner & Chain Verifier** | **Đặng Duy Khánh** | `playwrightCompiler.ts`, `playwrightRunner.ts`, `apiRuntime.ts`, `testRunner.ts` | Biên dịch bài test sang `.api.spec.ts` chuẩn `@playwright/test` (`APIRequestContext`), thực thi thật qua Playwright CLI, xuất gói Playwright `.zip` CI/CD & chạy thử `Verify Setup Chain`. | Ảnh chụp Tab 2 xem code Playwright `.spec.ts`, kết quả `npm test` và **Playwright HTML Report**. |
-| **ST-04** | **SQLite (9 bảng), Stage 4 Maintain Engine & Exporters** | **Đoàn Anh Tuấn** | `sqlite.ts`, `maintenanceEngine.ts`, `regressionWorkflow.ts`, `exporter.ts`, `xlsxBuilder.ts` | Mở rộng SQLite 9 bảng (thêm `ai_generation_cache`, lifecycle, Playwright report); xây **OpenAPI V1↔V2 Diff + 3-Zone Impact + Preview → Apply**; xuất **Excel 3 Sheet chuẩn QA** & khóa Baseline. | Ảnh chụp file Excel 3 Sheet (có biểu đồ & công thức sống) + kết quả Diff & Preview → Apply V1→V2. |
-| **ST-05** | **UI: API Explorer & Generate/Validate Studio** | **Nguyen Thu** | `ApiExplorer.tsx`, `TestCaseStudio.tsx`, `App.tsx` | Giao diện Tab 1 (nhập Swagger, Recipe Verifier), Tab 2 (nút Kiểm định & Duyệt khóa, tab xem code Playwright `.spec.ts`, nút Xuất Playwright `.zip`) & modal cấu hình AI Pool. | Ảnh chụp Tab 1, Modal AI Pool đa Key/Model và Tab 2 đang mở tab `Playwright (.spec.ts)`. |
+| **ST-04** | **SQLite (10 bảng), Stage 4 Maintain Engine & Exporters** | **Đoàn Anh Tuấn** | `sqlite.ts`, `maintenanceEngine.ts`, `regressionWorkflow.ts`, `exporter.ts`, `xlsxBuilder.ts` | Lưu mốc baseline; xây **OpenAPI V1↔V2 Diff + 3-Zone Impact + Preview → Apply**; lưu traceability SRS–API; xuất **Excel 3 Sheet chuẩn QA** và báo cáo. | Bằng chứng Excel 3 Sheet + kết quả Diff, Probe và Preview → Apply V1→V2. |
+| **ST-05** | **UI: API Explorer & Generate/Validate Studio** | **Nguyen Thu** | `ApiExplorer.tsx`, `TestCaseStudio.tsx`, `App.tsx`, `RequirementsMapping.tsx` | Giao diện nhập SRS và xác nhận mapping với Swagger; test group theo API/lọc theo loại, cho phép sửa/chạy, tải file `.spec.ts` hoặc Playwright `.zip`. | SRS nối với operationId; test được lọc, chỉnh sửa và xuất Playwright. |
 | **ST-06** | **UI: Playwright Execution & Maintain Workbench** | **Tạ Minh Đức** | `ExecutionDashboard.tsx`, `ChangeRegression.tsx` | Giao diện Tab 3 (huy hiệu `@playwright/test`, nút mở **Playwright HTML Report**, Export đa định dạng) và Tab 4 (**Màn hình Diff V1↔V2, thẻ KPI Direct vs Transitive Impact, nút Preview → Apply & chạy V2**). | Ảnh chụp Tab 3 mở Playwright HTML Report và Tab 4 phân tích Diff & Preview → Apply V1→V2. |
 
 ---

@@ -142,15 +142,15 @@
       <div class="grid-3">
         <div class="box-card" style="border-left: 4px solid #1d4ed8;">
           <h4>Frontend Web UI (Port 5173)</h4>
-          <p><strong>React 19 + TypeScript + Vite + Tailwind</strong>. Giao diện tiếng Việt và Anh gồm Khám phá API, Bộ test, Kết quả chạy và Thay đổi &amp; hồi quy.</p>
+          <p><strong>React 19 + TypeScript + Vite + Tailwind</strong>. Giao diện tiếng Việt và Anh gồm nhập SRS, nối yêu cầu với Swagger, Bộ test theo API/loại, Kết quả chạy và Thay đổi &amp; hồi quy.</p>
         </div>
         <div class="box-card" style="border-left: 4px solid #4338ca;">
           <h4>Backend &amp; Playwright Engine (Port 3001)</h4>
           <p><strong>Node.js 24 + Express 5 + @playwright/test + Ajv</strong>. Chạy <code>APIRequestContext</code> không cần tải Chromium; lưu trữ báo cáo Playwright HTML, biên dịch gói CI/CD GitHub Actions <code>.zip</code> và xuất Excel 3 Sheet.</p>
         </div>
         <div class="box-card" style="border-left: 4px solid #047857;">
-          <h4>SQLite 9 bảng (<code>data/platform.sqlite</code>)</h4>
-          <p>Dùng <code>node:sqlite</code> tích hợp sẵn: <code>specs</code>, <code>prerequisite_recipes</code>, <code>test_cases</code> (lifecycle + Ajv validation), <code>test_runs</code> (Playwright report path), <code>test_results</code>, <code>baselines</code>, <code>ai_generation_cache</code>, <code>impact_forecasts</code> và <code>regression_comparisons</code>.</p>
+          <h4>SQLite 10 bảng (<code>data/platform.sqlite</code>)</h4>
+          <p>Dùng <code>node:sqlite</code> tích hợp sẵn. Ngoài dữ liệu đặc tả, test, lượt chạy, baseline và hồi quy, bảng <code>srs_requirements</code> lưu yêu cầu SRS cùng các operationId mà nhóm xác nhận liên quan.</p>
         </div>
       </div>
     </section>
@@ -194,14 +194,14 @@
             <td>SQLite, phân tích hồi quy và xuất báo cáo</td>
             <td><strong>Đoàn Anh Tuấn</strong></td>
             <td><code>sqlite.ts</code>, <code>maintenanceEngine.ts</code>, <code>regressionWorkflow.ts</code>, <code>xlsxBuilder.ts</code></td>
-            <td>Excel 3 sheet, dự báo đã khóa và báo cáo đối chiếu.</td>
+            <td>SQLite giữ baseline V1; OpenAPI V1↔V2 diff, preview/apply và báo cáo đối chiếu.</td>
           </tr>
           <tr>
             <td><strong>ST-05</strong></td>
             <td>UI: API Explorer &amp; Generate/Validate Studio</td>
             <td><strong>Nguyen Thu</strong></td>
             <td><code>ApiExplorer.tsx</code>, <code>TestCaseStudio.tsx</code>, <code>App.tsx</code></td>
-            <td>Modal AI Pool đa Key/Model, Tab 1 &amp; Tab 2 xem code Playwright trên UI.</td>
+            <td>SRS–Swagger mapping, test group theo API/loại, sửa/chạy trên UI và tải Playwright.</td>
           </tr>
           <tr>
             <td><strong>ST-06</strong></td>

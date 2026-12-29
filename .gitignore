@@ -28,6 +28,7 @@ server/data/*.sqlite-wal
 /reports/
 /docs/*.docx
 *.pptx
+!docs/ST04-feedback-updated.pptx
 
 # Local database files
 *.sqlite

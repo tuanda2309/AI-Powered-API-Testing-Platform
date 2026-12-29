@@ -11,7 +11,8 @@ import {
 } from 'lucide-react';
 import { api, type CleanSpec } from '../api';
 import { dict, type Lang } from '../i18n';
-import type { FieldConstraint, ParsedOperation, PrerequisiteRecipe } from '../../../shared/types';
+import type { FieldConstraint, ParsedOperation, PrerequisiteRecipe, TestCase } from '../../../shared/types';
+import { RequirementsMapping } from './RequirementsMapping';
 
 const METHOD_COLORS: Record<string, string> = {
   GET: 'bg-blue-100 text-blue-800 border-blue-200',
@@ -25,6 +26,7 @@ interface Props {
   lang: Lang;
   activeSpec: CleanSpec | null;
   recipes: PrerequisiteRecipe[];
+  testCases: TestCase[];
   urlInput: string;
   onUrlInputChange: (val: string) => void;
   onSpecImported: (spec: CleanSpec, recipes: PrerequisiteRecipe[]) => void;
@@ -37,6 +39,7 @@ export function ApiExplorer({
   lang,
   activeSpec,
   recipes,
+  testCases,
   urlInput,
   onUrlInputChange,
   onSpecImported,
@@ -308,6 +311,8 @@ export function ApiExplorer({
           )}
         </form>
       </section>
+
+      <RequirementsMapping spec={activeSpec} testCases={testCases} lang={lang} />
 
       {!activeSpec ? (
         <div className="bg-white border border-slate-200 rounded-lg p-12 text-center">
